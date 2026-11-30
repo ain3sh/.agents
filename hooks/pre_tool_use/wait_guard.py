@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Deny in-turn waiting on GitHub; hand back the one watcher grammar.
+"""Deny polling GitHub; hand back the one watcher grammar.
 
-Waiting on a PR has one shape: babysit's pr-watch as a fireAndForget Execute,
-whose exit wakes the agent with the event to handle. This guard rejects the two
-habits that replace it:
+Waiting on GitHub has one shape: babysit's pr-watch on a PR or a workflow run
+URL as a fireAndForget Execute, whose exit wakes the agent with the event to
+handle. This guard rejects, in the foreground and as a fireAndForget job alike,
+the two habits that replace it:
 
-- a sleep or watch primitive in the same command as a GitHub PR or CI query
-  (a poll loop, foreground or background);
-- a foreground blocking watch (`gh run watch`, `gh pr checks --watch`).
+- a sleep or watch primitive in the same command as a GitHub PR or CI query;
+- gh's own watches (`run watch`, `pr checks --watch`), which poll GitHub
+  every few seconds whatever job runs them.
 
 It tokenizes with the shared shell lexer and fails open on anything else.
 """
@@ -36,7 +37,7 @@ from utils.shell import (  # type: ignore
 )
 
 HOOK_EVENT = "PreToolUse"
-PR_WATCH = "~/.agents/skills/babysit/scripts/pr-watch <pr> [--repo owner/name]"
+PR_WATCH = "~/.agents/skills/babysit/scripts/pr-watch"
 
 _KEYWORDS = {"do", "then", "else", "elif", "while", "until", "if", "{", "(", "!"}
 _PREFIXES = {"command", "exec", "time", "nohup"}
@@ -47,7 +48,6 @@ _GH_QUERIES = {
     ("pr", "status"),
     ("run", "view"),
     ("run", "list"),
-    ("run", "watch"),
 }
 _API_MARKERS = ("pulls", "check-runs", "check-suites", "actions/runs", "/status")
 
@@ -83,7 +83,7 @@ def _is_gh_query(tokens: list[str]) -> bool:
     )
 
 
-def _is_blocking_watch(tokens: list[str]) -> bool:
+def _is_gh_watch(tokens: list[str]) -> bool:
     args = _gh_args(tokens) or []
     return args[:2] == ["run", "watch"] or (
         args[:2] == ["pr", "checks"] and "--watch" in args
@@ -96,13 +96,13 @@ def _wrapped(tokens: list[str]) -> list[str]:
     return tokens[names.index("gh") :] if "gh" in names else []
 
 
-def _violation(command: str, *, fire_and_forget: bool) -> str | None:
+def _violation(command: str) -> str | None:
     heads = [_head(segment) for segment in segments(tokenize(strip_heredocs(command)))]
     heads += [_wrapped(head) for head in heads if _is_wait(head)]
     if any(map(_is_wait, heads)) and any(map(_is_gh_query, heads)):
         return "this polls GitHub state with sleep or watch"
-    if not fire_and_forget and any(map(_is_blocking_watch, heads)):
-        return "this blocks the turn on a GitHub watch"
+    if any(map(_is_gh_watch, heads)):
+        return "gh's own watch polls GitHub every few seconds, in the background too"
     return None
 
 
@@ -127,14 +127,7 @@ def main() -> None:
         exit(hook_event_name=HOOK_EVENT)
 
     try:
-        reason = (
-            _violation(
-                command,
-                fire_and_forget=bool(hook_input.tool_input.get("fireAndForget")),
-            )
-            if _enabled()
-            else None
-        )
+        reason = _violation(command) if _enabled() else None
     except Exception:
         exit(hook_event_name=HOOK_EVENT)
 
@@ -145,13 +138,13 @@ def main() -> None:
         decision="deny",
         reason=(
             f"[wait-guard] {reason}.\n\n"
-            "Waiting on a PR has one shape. Start\n\n"
-            f"    {PR_WATCH}\n\n"
+            "Waiting on GitHub has one shape. Start\n\n"
+            f"    {PR_WATCH} <pr> [--repo owner/name]\n\n"
+            "for a PR, or for a workflow run with no PR\n\n"
+            f"    {PR_WATCH} https://github.com/<owner>/<name>/actions/runs/<run-id>\n\n"
             "as a fireAndForget Execute and end your turn: its exit wakes you "
             "with the event to handle, and it never reports the same event twice "
-            "(babysit skill). For a workflow run with no PR, run "
-            "`gh run watch <run-id> --exit-status` as fireAndForget. Never sleep "
-            "or loop on GitHub state."
+            "(babysit skill). Never sleep or loop on GitHub state."
         ),
         hook_event_name=HOOK_EVENT,
     )

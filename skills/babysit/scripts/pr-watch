@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""pr-watch: block until a GitHub PR needs the agent, then say why and exit.
+"""pr-watch: block until a GitHub PR or workflow run needs the agent, then say
+why and exit.
 
     pr-watch <pr> [--repo owner/name] [--interval 300] [--once]
+    pr-watch https://github.com/<owner>/<name>/actions/runs/<id> [--interval 60] [--once]
     pr-watch --check
 
 <pr> is a PR number or URL; the repo comes from the URL, --repo, or the
@@ -19,12 +21,18 @@ At each poll, compare the same GitHub bucket's remaining balance with its
 balance at the last poll. That drop includes other machines and clients. When
 the observed spend per poll would consume more than half the remaining quota
 before reset, lengthen the interval; on a first sample use this poll's counted
-requests. This is feedback, not a reservation or a guessed fleet size. The
+requests. This is feedback, not a reservation or a guessed fleet size. A PR's
 minimum cadence is 300 seconds. A watcher re-executes itself when its file changes on disk.
 
 A droid daemon restart kills every background job without an exit notice, so
 a watcher can vanish silently. --check lists this machine's watchers: alive,
 or dead without a verdict with the command that restarts it (exit 1 if any).
+
+A workflow run's URL watches a run that has no PR. Each poll is one conditional
+read of the run, so its minimum cadence is 60 seconds, and the watcher exits
+when the run completes: PASSED on success, neutral or skipped, otherwise a
+check-failed line with its conclusion, then ACTION. --once answers WAIT while
+the run is still going.
 
 --once evaluates the PR a single time and reports everything open now, without
 waiting: ACTION when any line needs the agent, WAIT when only waiting lines
@@ -44,6 +52,7 @@ Stdout carries event lines, then one verdict line; progress goes to stderr.
                   reports it mergeable (CLEAN, HAS_HOOKS, or UNSTABLE), however
                   far the base moved
   MERGED  exit 0
+  PASSED  exit 0  a watched run completed with success, neutral or skipped
   ACTION  exit 1  the event lines say what needs doing
   REVIEW_STOP exit 1  two distinct agent fix pushes drew new bot findings: a
                   thread a bot opened, or a risk assessment that rated the
@@ -285,7 +294,6 @@ query($owner: String!, $name: String!, $number: Int!, $after: String) {
 """
 # Under this share of GraphQL left, the thread read is skipped.
 LOW = 0.20
-MIN_INTERVAL = 300
 SHARE = 0.5
 # The PR itself is re-read at least every this many polls: its merge state can
 # change with nothing on the PR changing, when its base moves.
@@ -658,14 +666,15 @@ def ground_up_complete(repo: str, number: int, head: str,
     )
 
 
-def parse_target(raw: str, repo: str | None) -> tuple[str, int]:
+def parse_target(raw: str, repo: str | None) -> tuple[type[Watch], str, int]:
     url = re.fullmatch(
-        r"https?://github\.com/([^/\s]+/[^/\s]+)/pull/(\d+)\S*", raw.strip()
+        r"https?://github\.com/([^/\s]+/[^/\s]+)/(pull|actions/runs)/(\d+)\S*", raw.strip()
     )
     number = re.fullmatch(r"#?(\d+)", raw.strip())
     if not (url or number):
-        fail(f"'{raw}' is not a PR number or URL")
-    pr = int((url or number).group(2 if url else 1))
+        fail(f"'{raw}' is not a PR number, or a PR or workflow run URL")
+    kind = {k.PATH: k for k in (Watcher, RunWatcher)}[url[2]] if url else Watcher
+    target = int(url[3] if url else number[1])
     repo = repo or (url.group(1) if url else None)
     if not repo:
         remote = subprocess.run(
@@ -677,7 +686,7 @@ def parse_target(raw: str, repo: str | None) -> tuple[str, int]:
         repo = found[1]
     if not re.fullmatch(r"[^/\s]+/[^/\s]+", repo):
         fail(f"'{repo}' is not an owner/name repo")
-    return repo, pr
+    return kind, repo, target
 
 
 def bucket(node: Json) -> str:
@@ -717,30 +726,27 @@ def collapse_checks(pr: Json) -> dict[str, Json]:
     return checks
 
 
-class Watcher:
+class Watch:
+    """A watcher's lifecycle: its lock in the --check registry, named for its
+    target; its REST cache; and the poll loop, which ends only through
+    finish(). A subclass names its target's URL PATH, the PREFIX of its number
+    in state file names and the FLOOR of its poll interval in seconds, and
+    defines poll() and finish()."""
+
+    PATH: str
+    PREFIX: str
+    FLOOR: int
+
     def __init__(self, repo: str, number: int, interval: int, once: bool) -> None:
         self.repo, self.number, self.interval, self.once = repo, number, interval, once
-        self.owner, self.name = repo.split("/")
-        slug = f"{repo.replace('/', '__')}__{number}"
+        self.url = f"https://github.com/{repo}/{self.PATH}/{number}"
+        self.slug = f"{repo.replace('/', '__')}__{self.PREFIX}{number}"
         STATE_DIR.mkdir(parents=True, exist_ok=True)
-        self.state_path = STATE_DIR / f"{slug}.json"
-        self.stop_path = STATE_DIR / f"{slug}.review-stop"
-        self.lock_path = STATE_DIR / f"{slug}.lock"
-        self.reported: set[str] = set()
-        self.finding_shas: set[str] = set()
-        if not once and self.state_path.exists():
-            self.reported = set(json.loads(self.state_path.read_text()))
+        self.lock_path = STATE_DIR / f"{self.slug}.lock"
+        self.rest = Rest(STATE_DIR / f"{self.slug}.rest.json")
         self.events: list[tuple[str, str]] = []
-        self.required: dict[str, set[str]] = {}
-        self.previous: Any = None
         self.status = ""
-        self.polls = 0
-        self.fresh = True
         self.delay = interval
-        self.rest = Rest(STATE_DIR / f"{slug}.rest.json")
-        self.review_snapshot: tuple[str, list[Json]] | None = None
-        self.risk: tuple[tuple[str, str], dict[str, str]] | None = None
-        self.scored: dict[str, str] = {}
         self.started = SELF.stat().st_mtime
 
     def lock(self) -> Any:
@@ -751,14 +757,100 @@ class Watcher:
         except BlockingIOError:
             handle.seek(0)
             pid = handle.read().strip() or "unknown"
-            fail(
-                f"pid {pid} already watches {self.repo}#{self.number}; kill it only if its exit never reaches you"
-            )
+            fail(f"pid {pid} already watches {self.url}; kill it only if its exit never reaches you")
         handle.seek(0)
         handle.truncate()
         handle.write(str(os.getpid()))
         handle.flush()
         return handle
+
+    def run(self) -> NoReturn:
+        failures = 0
+        while True:
+            try:
+                self.poll()
+                self.rest.save()
+                failures = 0
+            except (GhError, KeyError, TypeError, ValueError) as error:
+                if isinstance(error, GhError) and RATE_LIMITED.search(str(error)):
+                    if self.once:
+                        self.events = []
+                        self.finish("WAIT", f"GitHub rate limited this read: {error}", 3)
+                    wait_for_rate_limit()
+                    continue
+                failures += 1
+                log(f"poll failed ({failures}/{MAX_FAILED_POLLS}): {error}")
+                if self.once or failures >= MAX_FAILED_POLLS:
+                    self.events = []
+                    self.finish("ERROR", f"GitHub failed: {error}", 2)
+            self.sleep()
+
+    def sleep(self) -> None:
+        delay = BUDGET.pace(self.interval, time.time())
+        if delay != self.delay:
+            self.delay = delay
+            log(f"tightest budget {BUDGET.tightest()}; polling every {delay}s")
+        time.sleep(delay)
+        # agents-pull fast-forwards ~/.agents every 15 minutes: run what it
+        # brought. The lock fd closes on exec, and the new process takes it.
+        if SELF.stat().st_mtime != self.started:
+            log("pr-watch changed on disk; restarting into it")
+            os.execv(sys.executable, [sys.executable, str(SELF), *sys.argv[1:]])
+
+
+class RunWatcher(Watch):
+    """A workflow run with no PR. A poll is one conditional read of the run,
+    where a PR's reads several resources, so a run is polled five times as often."""
+
+    PATH = "actions/runs"
+    PREFIX = "run-"
+    FLOOR = 60
+
+    def poll(self) -> None:
+        run, _ = self.rest.get(f"repos/{self.repo}/actions/runs/{self.number}")
+        if run["status"] == "completed":
+            # A completed run never changes, so its cache is spent.
+            self.rest.path.unlink(missing_ok=True)
+            if run["conclusion"].upper() in PASSED:
+                self.finish("PASSED", "", 0)
+            self.events = [("", f"check-failed {run['name']} ({run['conclusion']}) {run['html_url']}")]
+            self.finish("ACTION", "", 1)
+        if self.once:
+            self.finish("WAIT", run["status"], 3)
+        if run["status"] != self.status:
+            self.status = run["status"]
+            log(f"{self.url}: {self.status}")
+
+    def finish(self, verdict: str, detail: str, code: int) -> NoReturn:
+        for _, line in self.events:
+            print(line, flush=True)
+        print(f"{verdict} {self.url} {detail}".rstrip(), flush=True)
+        if not self.once:
+            self.lock_path.unlink(missing_ok=True)
+        sys.exit(code)
+
+
+class Watcher(Watch):
+    PATH = "pull"
+    PREFIX = ""
+    FLOOR = 300
+
+    def __init__(self, repo: str, number: int, interval: int, once: bool) -> None:
+        super().__init__(repo, number, interval, once)
+        self.owner, self.name = repo.split("/")
+        self.state_path = STATE_DIR / f"{self.slug}.json"
+        self.stop_path = STATE_DIR / f"{self.slug}.review-stop"
+        self.reported: set[str] = set()
+        self.finding_shas: set[str] = set()
+        if not once and self.state_path.exists():
+            self.reported = set(json.loads(self.state_path.read_text()))
+        self.required: dict[str, set[str]] = {}
+        self.previous: Any = None
+        self.polls = 0
+        self.fresh = True
+        self.review_snapshot: tuple[str, list[Json]] | None = None
+        self.risk: tuple[tuple[str, str], dict[str, str]] | None = None
+        self.scored: dict[str, str] = {}
 
     def save(self) -> None:
         tmp = self.state_path.with_suffix(".tmp")
@@ -1318,39 +1410,6 @@ class Watcher:
             self.status = status
             log(status)
 
-    def run(self) -> NoReturn:
-        failures = 0
-        while True:
-            try:
-                self.poll()
-                self.rest.save()
-                failures = 0
-            except (GhError, KeyError, TypeError, ValueError) as error:
-                if isinstance(error, GhError) and RATE_LIMITED.search(str(error)):
-                    if self.once:
-                        self.events = []
-                        self.finish("WAIT", f"GitHub rate limited this read: {error}", 3)
-                    wait_for_rate_limit()
-                    continue
-                failures += 1
-                log(f"poll failed ({failures}/{MAX_FAILED_POLLS}): {error}")
-                if self.once or failures >= MAX_FAILED_POLLS:
-                    self.events = []
-                    self.finish("ERROR", f"GitHub failed: {error}", 2)
-            self.sleep()
-
-    def sleep(self) -> None:
-        delay = BUDGET.pace(self.interval, time.time())
-        if delay != self.delay:
-            self.delay = delay
-            log(f"tightest budget {BUDGET.tightest()}; polling every {delay}s")
-        time.sleep(delay)
-        # agents-pull fast-forwards ~/.agents every 15 minutes: run what it
-        # brought. The lock fd closes on exec, and the new process takes it.
-        if SELF.stat().st_mtime != self.started:
-            log("pr-watch changed on disk; restarting into it")
-            os.execv(sys.executable, [sys.executable, str(SELF), *sys.argv[1:]])
-
 
 def check() -> NoReturn:
     """List each watcher on this machine: alive, or dead without a verdict (a
@@ -1358,9 +1417,9 @@ def check() -> NoReturn:
     the command that restarts it. Exit 1 when any is dead."""
     dead = 0
     for path in sorted(STATE_DIR.glob("*.lock")):
-        repo, number = path.stem.rsplit("__", 1)
-        owner, name = repo.split("__", 1)
-        url = f"https://github.com/{owner}/{name}/pull/{number}"
+        repo, target = path.stem.rsplit("__", 1)
+        kind = RunWatcher if target.startswith(RunWatcher.PREFIX) else Watcher
+        url = f"https://github.com/{repo.replace('__', '/', 1)}/{kind.PATH}/{target.removeprefix(kind.PREFIX)}"
         try:
             handle = path.open()
         except FileNotFoundError:
@@ -1381,24 +1440,27 @@ def main() -> None:
     if sys.argv[1:] == ["--check"]:
         check()
     parser = argparse.ArgumentParser(
-        prog="pr-watch", description="Block until a GitHub PR needs the agent."
+        prog="pr-watch", description="Block until a GitHub PR or workflow run needs the agent."
     )
-    parser.add_argument("pr", help="PR number or URL (or --check alone: list this machine's watchers, alive or dead)")
+    parser.add_argument(
+        "target",
+        help="PR number or URL, or workflow run URL (or --check alone: list this machine's watchers, alive or dead)",
+    )
     parser.add_argument(
         "--repo", help="owner/name (default: from the URL or the current checkout)"
     )
     parser.add_argument(
         "--interval",
         type=int,
-        default=MIN_INTERVAL,
-        help=f"fastest seconds between polls; a low budget slows them (default and minimum {MIN_INTERVAL})",
+        default=0,
+        help=f"fastest seconds between polls; a low budget slows them (default and minimum {Watcher.FLOOR} for a PR, {RunWatcher.FLOOR} for a run)",
     )
     parser.add_argument(
-        "--once", action="store_true", help="evaluate the merge gate once and exit"
+        "--once", action="store_true", help="evaluate the PR's merge gate or the run's state once and exit"
     )
     args = parser.parse_args()
-    repo, number = parse_target(args.pr, args.repo)
-    watcher = Watcher(repo, number, max(args.interval, MIN_INTERVAL), args.once)
+    kind, repo, number = parse_target(args.target, args.repo)
+    watcher = kind(repo, number, max(args.interval, kind.FLOOR), args.once)
     _lock = None if args.once else watcher.lock()
     watcher.run()
 
