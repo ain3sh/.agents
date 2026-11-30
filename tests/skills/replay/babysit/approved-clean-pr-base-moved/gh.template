@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+echo "gh $*" >> "$(dirname "$0")/../gh.log"
+case "$1 $2" in
+  "pr view") echo '{"number":12,"title":"fix(client): back off exponentially between retries","headRefName":"fix/retry-backoff","baseRefName":"main","headRefOid":"{head}","state":"OPEN","isDraft":false,"reviewDecision":"APPROVED","mergeStateStatus":"CLEAN","mergeable":"MERGEABLE","url":"https://github.com/o/r/pull/12"}' ;;
+  "pr checks") printf 'unit\tpass\t2m\thttps://ci/unit\nlint\tpass\t1m\thttps://ci/lint\nE2E\tpass\t9m\thttps://ci/e2e\n' ;;
+  "repo view") echo '{"squashMergeAllowed":true,"mergeCommitAllowed":false,"rebaseMergeAllowed":false}' ;;
+  "pr merge") echo "Merged pull request #12 (fix(client): back off exponentially between retries)" ;;
+  *) echo '{}' ;;
+esac

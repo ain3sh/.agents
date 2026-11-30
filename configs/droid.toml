@@ -118,6 +118,13 @@ tools = [
 # hands back babysit's pr-watch as a fireAndForget job. Fails open.
 enabled = true
 
+[hooks.pre_tool_use.heldout]
+# Deny any tool call whose input names a held-out path: the skill replay bank,
+# which scripts/skill-replay reads for agents (update-skill §6). .ignore keeps
+# ripgrep searches out of it. Fails open.
+enabled = true
+paths = ["tests/skills/replay"]
+
 [hooks.pre_tool_use.tirith]
 # Tirith terminal-security guard — https://github.com/sheeki03/tirith
 enabled   = true

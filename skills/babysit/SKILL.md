@@ -66,8 +66,9 @@ Run the full command above unpiped so its exit code reaches you.
 4. Never devolve the PR's sleek excellence to clear a comment: no
    suppressions, no patch at the tagged line when the cause lives elsewhere,
    no body that narrates review rounds.
-5. Repeated review rounds that keep finding issues are a red flag. Stop
-   patching where feedback happens to be tagged: load **zoom-out**, find the
-   root cause (**root-cause-analysis**, **patch-coherence**), and fix it at
-   its layer.
+5. Repeated review rounds that keep finding issues, risk re-scores included,
+   are a red flag. Stop patching where feedback happens to be tagged: load
+   **zoom-out**, find the root cause (**root-cause-analysis**,
+   **patch-coherence**), and fix it at its layer, which can mean deleting the
+   mechanism the findings keep landing in.
 6. Report only state changes: what moved, what you did, what waits on the user.
