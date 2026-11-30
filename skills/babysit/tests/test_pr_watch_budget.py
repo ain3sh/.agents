@@ -203,7 +203,7 @@ class RunWaitTest(unittest.TestCase):
     def wait(self, *states: tuple[str, str | None], once: bool = False) -> tuple[int, list[str]]:
         self.states = list(states)
         cls, repo, number = pr_watch.parse_target(RUN, None)
-        watcher = cls(repo, number, pr_watch.MIN_INTERVAL, once)
+        watcher = cls(repo, number, cls.FLOOR, once)
         out = io.StringIO()
         with (
             mock.patch.object(pr_watch, "gh", self.gh),
@@ -229,18 +229,29 @@ class RunWaitTest(unittest.TestCase):
                 self.assertEqual(self.wait(*pending, ("completed", conclusion)), (code, lines))
                 self.assertEqual(len(self.calls), 4)
                 self.assertTrue(all(c[-1] == "repos/o/r/actions/runs/456" for c in self.calls))
-                self.assertEqual(self.sleeps, [pr_watch.MIN_INTERVAL] * 3)
+                self.assertEqual(self.sleeps, [60] * 3)
                 self.assertEqual(list(pr_watch.STATE_DIR.iterdir()), [])
 
     def test_once_on_a_running_run_waits_after_one_request(self) -> None:
         self.assertEqual(self.wait(("in_progress", None), once=True), (3, [f"WAIT {RUN} in_progress"]))
         self.assertEqual(len(self.calls), 1)
 
+    def test_a_run_is_polled_once_a_minute_at_most_and_a_pr_every_five(self) -> None:
+        for target, floor in ((RUN, 60), ("https://github.com/o/r/pull/7", 300)):
+            for flags in ([], ["--interval", "5"]):
+                with (
+                    mock.patch.object(pr_watch.sys, "argv", ["pr-watch", target, "--once", *flags]),
+                    mock.patch.object(pr_watch.Watch, "run", autospec=True) as run,
+                ):
+                    pr_watch.main()
+                run.assert_called_once()
+                self.assertEqual(run.call_args.args[0].interval, floor, (target, flags))
+
     def test_check_restarts_each_dead_watch_by_its_url(self) -> None:
         pr = "https://github.com/o/r/pull/7"
         for url in (pr, RUN):
             cls, repo, number = pr_watch.parse_target(url, None)
-            cls(repo, number, pr_watch.MIN_INTERVAL, False).lock().close()
+            cls(repo, number, cls.FLOOR, False).lock().close()
         out = io.StringIO()
         with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as exit:
             pr_watch.check()

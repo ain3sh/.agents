@@ -3,7 +3,7 @@
 why and exit.
 
     pr-watch <pr> [--repo owner/name] [--interval 300] [--once]
-    pr-watch https://github.com/<owner>/<name>/actions/runs/<id> [--interval 300] [--once]
+    pr-watch https://github.com/<owner>/<name>/actions/runs/<id> [--interval 60] [--once]
     pr-watch --check
 
 <pr> is a PR number or URL; the repo comes from the URL, --repo, or the
@@ -21,7 +21,7 @@ At each poll, compare the same GitHub bucket's remaining balance with its
 balance at the last poll. That drop includes other machines and clients. When
 the observed spend per poll would consume more than half the remaining quota
 before reset, lengthen the interval; on a first sample use this poll's counted
-requests. This is feedback, not a reservation or a guessed fleet size. The
+requests. This is feedback, not a reservation or a guessed fleet size. A PR's
 minimum cadence is 300 seconds. A watcher re-executes itself when its file changes on disk.
 
 A droid daemon restart kills every background job without an exit notice, so
@@ -29,9 +29,10 @@ a watcher can vanish silently. --check lists this machine's watchers: alive,
 or dead without a verdict with the command that restarts it (exit 1 if any).
 
 A workflow run's URL watches a run that has no PR. Each poll is one conditional
-read of the run, and the watcher exits when the run completes: PASSED on
-success, neutral or skipped, otherwise a check-failed line with its conclusion,
-then ACTION. --once answers WAIT while the run is still going.
+read of the run, so its minimum cadence is 60 seconds, and the watcher exits
+when the run completes: PASSED on success, neutral or skipped, otherwise a
+check-failed line with its conclusion, then ACTION. --once answers WAIT while
+the run is still going.
 
 --once evaluates the PR a single time and reports everything open now, without
 waiting: ACTION when any line needs the agent, WAIT when only waiting lines
@@ -293,7 +294,6 @@ query($owner: String!, $name: String!, $number: Int!, $after: String) {
 """
 # Under this share of GraphQL left, the thread read is skipped.
 LOW = 0.20
-MIN_INTERVAL = 300
 SHARE = 0.5
 # The PR itself is re-read at least every this many polls: its merge state can
 # change with nothing on the PR changing, when its base moves.
@@ -729,11 +729,13 @@ def collapse_checks(pr: Json) -> dict[str, Json]:
 class Watch:
     """A watcher's lifecycle: its lock in the --check registry, named for its
     target; its REST cache; and the poll loop, which ends only through
-    finish(). A subclass names its target's URL PATH and the PREFIX of its
-    number in state file names, and defines poll() and finish()."""
+    finish(). A subclass names its target's URL PATH, the PREFIX of its number
+    in state file names and the FLOOR of its poll interval in seconds, and
+    defines poll() and finish()."""
 
     PATH: str
     PREFIX: str
+    FLOOR: int
 
     def __init__(self, repo: str, number: int, interval: int, once: bool) -> None:
         self.repo, self.number, self.interval, self.once = repo, number, interval, once
@@ -797,10 +799,12 @@ class Watch:
 
 
 class RunWatcher(Watch):
-    """A workflow run with no PR, read with one conditional request per poll."""
+    """A workflow run with no PR. A poll is one conditional read of the run,
+    where a PR's reads several resources, so a run is polled five times as often."""
 
     PATH = "actions/runs"
     PREFIX = "run-"
+    FLOOR = 60
 
     def poll(self) -> None:
         run, _ = self.rest.get(f"repos/{self.repo}/actions/runs/{self.number}")
@@ -829,6 +833,7 @@ class RunWatcher(Watch):
 class Watcher(Watch):
     PATH = "pull"
     PREFIX = ""
+    FLOOR = 300
 
     def __init__(self, repo: str, number: int, interval: int, once: bool) -> None:
         super().__init__(repo, number, interval, once)
@@ -1447,15 +1452,15 @@ def main() -> None:
     parser.add_argument(
         "--interval",
         type=int,
-        default=MIN_INTERVAL,
-        help=f"fastest seconds between polls; a low budget slows them (default and minimum {MIN_INTERVAL})",
+        default=0,
+        help=f"fastest seconds between polls; a low budget slows them (default and minimum {Watcher.FLOOR} for a PR, {RunWatcher.FLOOR} for a run)",
     )
     parser.add_argument(
         "--once", action="store_true", help="evaluate the PR's merge gate or the run's state once and exit"
     )
     args = parser.parse_args()
     kind, repo, number = parse_target(args.target, args.repo)
-    watcher = kind(repo, number, max(args.interval, MIN_INTERVAL), args.once)
+    watcher = kind(repo, number, max(args.interval, kind.FLOOR), args.once)
     _lock = None if args.once else watcher.lock()
     watcher.run()
 
