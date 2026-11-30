@@ -37,6 +37,7 @@ hooks/
 │   ├── tirith_guard.py
 │   └── vscode_auto_ensure.py
 ├── post_tool_use/
+│   ├── code_impact.py
 │   └── instructions.py
 ├── pre_compact/
 │   └── instructions.py
@@ -133,6 +134,7 @@ if __name__ == "__main__":
 - **`vscode_auto_ensure.py`**: transparently spawns/reuses the isolated headless VSCode instance behind `vscode:*` MCP tool calls (see `skills/vscode-workspace`). First call on a cold workspace blocks ~10-30s; later calls cost one socket health check. A failed ensure denies with the real reason; hook errors fail open.
 
 ### PostToolUse
+- **`code_impact.py`** (Factory dev pilot only): compares the exported declarations before and after the *current edit*, not against Git HEAD. When a function signature, interface, or type changes, emits up to three direct **import** locations outside the patch. Skips body-only changes, uncertain edits, new files, and repeated contract/consumer sets in the same session. This is not a call graph: it resolves explicit relative ESM imports only, not path aliases, namespace imports, barrels, runtime dispatch or inferred return types. For `Script`, it reads only the bounded tail of the session transcript and matches successful nested edits to the outstanding invocation; missing evidence means silence. No source code is cached; only bounded notice fingerprints are retained. Toggle `[hooks.post_tool_use.code_impact].enabled` in `configs/droid.toml`. Uses `rg`, Git, and PEP 723 pinned Tree-sitter wheels. Prime once with `uv run --no-config --no-project --python /usr/bin/python3 --script ~/.agents/hooks/post_tool_use/code_impact.py </dev/null`; runtime registration adds `--offline`. The hook never builds a project index and drops analysis after 1.25 seconds.
 - **`instructions.py`**: rule-based instruction injection by tool, with optional input/output matching (string, regex, or structured dict) and `${...}` interpolation for dynamic text.
 
 ### PreCompact

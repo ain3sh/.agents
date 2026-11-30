@@ -157,6 +157,9 @@ warm_wait = 4
 # ---
 [hooks.post_tool_use]
 
+[hooks.post_tool_use.code_impact]
+enabled = true # registered only in the local Factory development profile
+
 [hooks.post_tool_use.instructions]
 debug = false
 prompts_dir = "~/.agents/prompts"
