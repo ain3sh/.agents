@@ -91,6 +91,7 @@ Staff every seat with a named droid from this list. Never staff with `worker` or
 | Symptom | Action |
 |---|---|
 | Code looks inexplicable; author reports success | Hold acceptance and run [readability](references/readability.md). |
+| A builder reports a deviation that changes a contract, a CI gate, or a safeguard | It is a design decision nobody made: send it through Design before accepting it, and get the user's approval before it loosens a safeguard. Once accepted, it is its own attack slice. |
 | Clarification exists only in the agent transcript | Have the owner simplify the code or record the non-obvious constraint beside it. |
 | Explanation sounds plausible but lacks evidence | Verify the decisive caller or external contract; do not treat the explanation as proof. |
 | Child rediscovered what you already knew, or returned narrative instead of evidence | The brief was missing facts or a checkable done ([prompting](#prompting)); fix it before resuming. |
