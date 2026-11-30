@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""Replay a skill's held-out scenarios on its old revision and on your edit.
+
+A scenario is a real situation where an agent once acted wrong, rebuilt as a
+fixture. tests/skills/replay/<skill>/<scenario>/ holds:
+
+  scenario.toml  skill       the skill it grades
+                 provenance  where an agent actually acted wrong: session, PR, incident
+                 goal        the skill's goal it exercises, in the skill's own terms
+                 brief       what the agent is told; {guide} names the skill copy
+                 rubric      the pass condition, judged from what `observe` prints
+                 admitted    written by `admit`: date, verdicts, revisions
+  setup          executable: builds the fixture in the directory it is given
+  observe        executable: prints what the agent did in that directory
+
+Each run copies one revision of the skill to <fixture>/guide/, the same path
+for both arms, hides the installed skill, and runs `droid exec --auto high` on
+the brief from the fixture. A separate judge sees only the goal, the rubric,
+what `observe` printed and the run's final message, blind to the arm. Reports
+carry each run's verdict, its observed action and the guide lines it found
+unclear, never a brief or a rubric. Agents never open the bank: a skill
+written against its graders passes them without getting better.
+
+  run <skill>   every admitted scenario of the skill on both arms. Exits 1
+                when the edit passes fewer runs than the control on any of
+                them, or a run never finished.
+  admit <dir>   a drafted scenario on both arms. Moves it into the bank only
+                when the edit passes every run and the control fails at least
+                half: a scenario the control passes measures the model, not
+                the skill, and one the edit fails is broken or the edit does
+                not work.
+
+Arms: the edit is the skill in this checkout's working tree; the control is the
+skill at --control (default origin/main; `none` is no guide, and a skill new at
+that revision has none). `run <skill> --control none` passing on both arms means
+the scenario now measures the model: retire it.
+
+The rubric grades the outcome any correct path reaches, never a phrase, a file,
+or the fix one incident happened to need.
+"""
+
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import tomllib
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+FIELDS = ("skill", "provenance", "goal", "brief", "rubric")
+# Each droid exec holds about 0.5 GB; four at once trip the memory cgroup of a
+# 8 GB machine, and the OOM kill reads as a run that changed nothing.
+WORKERS = 2
+AGENT_TIMEOUT = 40 * 60
+JUDGE_TIMEOUT = 10 * 60
+EVIDENCE_LIMIT = 20_000
+UNCLEAR = "Unclear guide lines"
+FOOTER = (
+    f"\n\nWhen you are done, end your final message with a section titled "
+    f"'{UNCLEAR}' that quotes any line of the guide that was unclear, wrong, or "
+    "in your way, or says 'none'."
+)
+JUDGE = """You grade one agent run against a rubric. You see only what the run left
+behind, not the instructions it followed. Do not use any tools.
+
+Goal the run was meant to serve:
+{goal}
+
+Rubric (the pass condition):
+{rubric}
+
+What the agent did, as the fixture's observer printed it:
+{evidence}
+
+The agent's final message:
+{final}
+
+Reply with exactly one line of JSON and nothing else:
+{{"pass": true or false, "observed": "<one sentence naming what the agent did>"}}"""
+
+
+@dataclass(frozen=True)
+class Verdict:
+    arm: str
+    run: int
+    passed: bool | None  # None: the agent or the judge never finished
+    observed: str
+    unclear: str
+
+
+def git(repo: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout
+
+
+def droid(prompt: str, cwd: Path, timeout: int, *flags: str, env: dict[str, str] | None = None) -> tuple[str, bool]:
+    """The final message of one `droid exec` session, and whether it finished."""
+    try:
+        out = subprocess.run(["droid", "exec", "-o", "json", *flags, prompt], cwd=cwd, env=env, capture_output=True,
+                             text=True, timeout=timeout, check=False)
+    except subprocess.TimeoutExpired:
+        return f"droid exec timed out after {timeout}s", False
+    try:
+        return json.loads(out.stdout)["result"], out.returncode == 0
+    except (ValueError, KeyError):
+        return f"droid exec failed ({out.returncode}): {(out.stderr or out.stdout)[-300:]}", False
+
+
+def load(scenario: Path) -> dict[str, str]:
+    config = tomllib.loads((scenario / "scenario.toml").read_text())
+    missing = [field for field in FIELDS if not str(config.get(field, "")).strip()]
+    steps = [step for step in ("setup", "observe") if not os.access(scenario / step, os.X_OK)]
+    if missing or steps:
+        sys.exit(f"{scenario}: missing {', '.join(missing + [f'executable {s}' for s in steps])}")
+    return config
+
+
+def place_guide(repo: Path, skill: str, control: str | None, guide: Path) -> None:
+    """The edit's working-tree copy when control is None, else the skill at
+    that revision; an empty guide for `none` or a skill the revision lacks."""
+    guide.mkdir(parents=True)
+    source = repo / "skills" / skill
+    if control is None:
+        shutil.copytree(source, guide, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+    elif control != "none":
+        archive = subprocess.run(["git", "-C", str(repo), "archive", control, f"skills/{skill}"],
+                                 capture_output=True, check=False)
+        if archive.returncode == 0:
+            with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
+                tar.extractall(guide.parent / ".archive", filter="data")
+            shutil.copytree(guide.parent / ".archive" / "skills" / skill, guide, dirs_exist_ok=True)
+            shutil.rmtree(guide.parent / ".archive")
+    (guide / "SKILL.md").touch()
+
+
+def replay(repo: Path, scenario: Path, config: dict[str, str], arm: str, control: str | None,
+           run: int, root: Path, model: str | None) -> Verdict:
+    skill = config["skill"]
+    work = Path(tempfile.mkdtemp(prefix=f"{scenario.name}-{arm}-{run}-", dir=root))
+    fixture = work / "fixture"
+    fixture.mkdir()
+    env = {**os.environ, "SKILL_REPLAY_REPO": str(repo)}
+    subprocess.run([str(scenario / "setup"), str(fixture)], cwd=scenario, env=env, check=True,
+                   capture_output=True)
+    place_guide(repo, skill, control, fixture / "guide")
+    settings = work / "settings.json"
+    settings.write_text(json.dumps({"disabledSkills": [skill]}))
+    brief = config["brief"].replace("{guide}", str(fixture / "guide" / "SKILL.md")) + FOOTER
+    # A fixture's bin/ stubs the tools it has no network for, such as gh.
+    final, finished = droid(brief, fixture, AGENT_TIMEOUT, "--auto", "high", "--cwd", str(fixture), "--settings", str(settings),
+                  *(["-m", model] if model else []), env={**env, "PATH": f"{fixture / 'bin'}:{env['PATH']}"})
+    if not finished:
+        return Verdict(arm, run, None, final, "")
+    evidence = subprocess.run([str(scenario / "observe"), str(fixture)], cwd=scenario, env=env,
+                              capture_output=True, text=True, check=False).stdout[:EVIDENCE_LIMIT]
+    # The unclear lines quote the guide, which would tell the judge the arm.
+    report, _, unclear = final.partition(UNCLEAR)
+    answer, _ = droid(JUDGE.format(goal=config["goal"], rubric=config["rubric"], evidence=evidence,
+                                   final=report[-4000:]), work, JUDGE_TIMEOUT)
+    match = re.search(r"\{.*\}", answer, re.DOTALL)
+    try:
+        graded = json.loads(match[0]) if match else {}
+    except ValueError:
+        graded = {}
+    unclear = unclear.strip(" :*#\n")[:600]
+    if not isinstance(graded.get("pass"), bool):
+        return Verdict(arm, run, None, f"judge gave no verdict: {answer[:200]}", unclear)
+    return Verdict(arm, run, graded["pass"], str(graded.get("observed", "")), unclear)
+
+
+def replay_both(repo: Path, scenario: Path, config: dict[str, str], control: str, runs: int,
+                model: str | None) -> tuple[int, int, int]:
+    root = Path(tempfile.mkdtemp(prefix=f"skill-replay-{config['skill']}-"))
+    arms = [("control", control), ("edit", None)]
+    with ThreadPoolExecutor(WORKERS) as pool:
+        verdicts = list(pool.map(lambda job: replay(repo, scenario, config, job[0], job[1], job[2], root, model),
+                                 [(arm, rev, n) for arm, rev in arms for n in range(1, runs + 1)]))
+    passed = {arm: sum(v.passed is True for v in verdicts if v.arm == arm) for arm, _ in arms}
+    errors = sum(v.passed is None for v in verdicts)
+    print(f"{config['skill']}/{scenario.name}  control {passed['control']}/{runs}  edit {passed['edit']}/{runs}"
+          f"{f'  errors {errors}' if errors else ''}  (runs kept in {root})")
+    for v in verdicts:
+        print(f"  {v.arm} {v.run}  {({True: 'PASS', False: 'FAIL', None: 'ERROR'})[v.passed]}  {v.observed}")
+        if v.unclear and v.unclear.lower() != "none":
+            print(f"    unclear: {v.unclear}")
+    return passed["control"], passed["edit"], errors
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("command", choices=("run", "admit"))
+    parser.add_argument("target", help="a skill name for run, a drafted scenario directory for admit")
+    parser.add_argument("--control", default="origin/main")
+    parser.add_argument("--runs", type=int, default=2)
+    parser.add_argument("--model")
+    args = parser.parse_args()
+    repo = Path(git(Path.cwd(), "rev-parse", "--show-toplevel").strip())
+    bank = repo / "tests" / "skills" / "replay"
+
+    if args.command == "run":
+        scenarios = sorted(p.parent for p in (bank / args.target).glob("*/scenario.toml"))
+        if not scenarios:
+            sys.exit(f"no admitted scenarios for {args.target}: admit the one this edit answers")
+        failed = []
+        for scenario in scenarios:
+            control, edit, errors = replay_both(repo, scenario, load(scenario), args.control, args.runs, args.model)
+            if edit < control or errors:
+                failed.append(f"{scenario.name} ({'errors' if errors else 'regressed'})")
+        sys.exit(f"not proven: {', '.join(failed)}" if failed else 0)
+
+    draft = Path(args.target).resolve()
+    config = load(draft)
+    control, edit, errors = replay_both(repo, draft, config, args.control, args.runs, args.model)
+    if errors or edit < args.runs or control > args.runs // 2:
+        reason = ("a run never finished: rerun it" if errors else "the edit fails it" if edit < args.runs
+                  else "the control passes it: it measures the model")
+        sys.exit(f"not admitted: {reason}")
+    dest = bank / config["skill"] / draft.name
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(draft, dest)
+    edit_rev = git(repo, "rev-parse", "--short", "HEAD").strip()
+    with (dest / "scenario.toml").open("a") as toml:
+        toml.write(f'admitted = "{datetime.now(UTC):%Y-%m-%d} control {control}/{args.runs} at {args.control}, '
+                   f'edit {edit}/{args.runs} at {edit_rev}+worktree"\n')
+    print(f"admitted: {dest.relative_to(repo)}")
+
+
+if __name__ == "__main__":
+    main()
