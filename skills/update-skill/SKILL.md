@@ -61,13 +61,15 @@ Invariants:
 
 ## 6. Replay
 
-A reread shows the text is clear, not that an agent acts on it. A replay answers one question: did the edit change what an agent does? It is worth asking when the edit changes a decision (a rule, a step, a ranking, the trigger). The user never waits on it: ship the edit and its link first, then run the replay in the same session; anything reported before the runs come back is reported as unproven.
+A reread shows the text is clear, not that an agent acts on it. Replay whenever the edit changes a decision (a rule, a step, a ranking, the trigger). Ship the edit and its link first: the user never waits on the runs, and anything reported before they return is unproven.
 
-What makes a run evidence:
+| Goal | Command |
+|---|---|
+| Replay the skill's held-out scenarios on the old revision and on your edit | `~/.agents/scripts/skill-replay run <skill>` |
+| Add the scenario this session surfaced | Draft it outside the bank as `skill-replay --help` describes, then `skill-replay admit <dir>` |
 
-- **A control.** The old revision, or no skill when it is new, on the same brief with the skill as the only difference. Without it the skill takes credit for what the model does anyway, and a run that matches it means the edit changed nothing.
-- **A blind run.** A fresh subagent reads a copy of the skill by path, not through the Skill tool, without the scenarios' expected results or any result the skill has since absorbed. A path, branch, or description that says `control` or `old` tells it which arm it is.
-- **Actions, not reports.** Grade the diff and the decisions in the log. Have the run quote the lines that were unclear, wrong, or in its way: those are the next edit.
-- **A task it was not tuned on,** before saying the skill works beyond the one it was.
+- Never open `tests/skills/replay/`: its scenarios are held out, and a skill written against its graders passes them without getting better. The runner reports each run's verdict, its observed action, and the guide lines it found unclear; those lines are the next edit.
+- Every added line that changes a decision needs a scenario it moves: an admitted one where the edit beats the control, or the one this session admits. Cut every added line no scenario moves (step 5): it changed nothing, however true it reads.
+- Draft a scenario from where an agent actually acted wrong, and grade the outcome any correct path reaches, never a phrase, a file, or the fix this incident needed. `admit` refuses one the old revision passes, since it measures the model, and one the edit fails.
 
-Done when every scenario the edit added has run on both arms and the report says what each arm did. Then cut every added line whose arms acted alike (step 5): it changed nothing, however true it reads. Keep the scenarios and results out of the skill: a checked-in answer key becomes the target later edits overfit to. A gap the runs leave, such as a skipped scenario or a case the fixture cannot tell apart, is the next run, not a line in the report: write the fixture that closes it and run it. Call a run "not run" only after trying it, and say what you tried.
+Done when `run` reports no regression for the skill and the scenario this edit answers is admitted. A gap the runs leave, such as a case no scenario tells apart, is the next scenario to draft, not a line in the report.
