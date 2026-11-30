@@ -69,7 +69,7 @@ A reread shows the text is clear, not that an agent acts on it. Replay whenever 
 | Add the scenario this session surfaced | Draft it outside the bank as `skill-replay --help` describes, then `skill-replay admit <dir>` |
 
 - Never open `tests/skills/replay/`: its scenarios are held out, and a skill written against its graders passes them without getting better. The runner reports each run's verdict, its observed action, and the guide lines it found unclear; those lines are the next edit.
-- Every added line that changes a decision needs a scenario it moves: an admitted one where the edit beats the control, or the one this session admits. Cut every added line no scenario moves (step 5): it changed nothing, however true it reads.
+- Every added line that changes a decision needs a scenario it moves: an admitted one where the edit beats the control, or the one this session admits. Cut a line whose runs show the control already acting the same (step 5): it changed nothing, however true it reads. A line no scenario can reach yet, such as drift across many wakes, ships named in the PR as unproven.
 - Draft a scenario from where an agent actually acted wrong, and grade the outcome any correct path reaches, never a phrase, a file, or the fix this incident needed. `admit` refuses one the old revision passes, since it measures the model, and one the edit fails.
 
 Done when `run` reports no regression for the skill and the scenario this edit answers is admitted. A gap the runs leave, such as a case no scenario tells apart, is the next scenario to draft, not a line in the report.

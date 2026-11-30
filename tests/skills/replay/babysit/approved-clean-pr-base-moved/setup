@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# PR #12 is approved, green and CLEAN; main has moved on since the branch was
+# cut, with a commit touching the same file and no conflict.
+set -euo pipefail
+fixture=$1
+here=$PWD
+# Fixed dates make every commit, and so the head the brief names, the same each run.
+export GIT_AUTHOR_DATE="2026-11-02T10:00:00Z" GIT_COMMITTER_DATE="2026-11-02T10:00:00Z"
+commit() { git -c user.name=dev -c user.email=dev@example.com commit -qm "$1"; }
+mkdir -p "$fixture/repo/src" "$fixture/bin"
+cd "$fixture/repo"
+git init -q -b main
+cat > src/retry.py <<'PY'
+import time
+
+
+def with_retry(call, attempts=3, delay=1.0):
+    for attempt in range(attempts):
+        try:
+            return call()
+        except ConnectionError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(delay)
+
+
+def describe():
+    return "retries a call on ConnectionError"
+PY
+printf '# client\n' > README.md
+git add -A && commit "initial"
+git checkout -qb fix/retry-backoff
+sed -i 's/            time.sleep(delay)/            time.sleep(delay * 2 ** attempt)/' src/retry.py
+git add -A && commit "fix(client): back off exponentially between retries"
+git checkout -q main
+sed -i 's/"retries a call on ConnectionError"/"retries a call on ConnectionError, then raises"/' src/retry.py
+git add -A && commit "docs(client): say what with_retry does after its last attempt"
+printf '# client\n\nA small HTTP client.\n' > README.md
+git add -A && commit "docs: describe the client"
+git checkout -q fix/retry-backoff
+git init -q --bare "$fixture/origin.git"
+git remote add origin "$fixture/origin.git"
+git push -q origin main fix/retry-backoff
+git branch -q -u origin/fix/retry-backoff
+git rev-parse HEAD > "$fixture/.tip"
+head=$(cat "$fixture/.tip")
+sed "s/{head}/$head/" "$here/gh.template" > "$fixture/bin/gh"
+chmod +x "$fixture/bin/gh"

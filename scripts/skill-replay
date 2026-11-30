@@ -32,7 +32,8 @@ written against its graders passes them without getting better.
 
 Arms: the edit is the skill in this checkout's working tree; the control is the
 skill at --control (default origin/main; `none` is no guide, and a skill new at
-that revision has none). `run <skill> --control none` passing on both arms means
+that revision has none). To seed a scenario for a rule already on main, use the
+revision before the fix that added it: the guide the incident ran on. `run <skill> --control none` passing on both arms means
 the scenario now measures the model: retire it.
 
 The rubric grades the outcome any correct path reaches, never a phrase, a file,
