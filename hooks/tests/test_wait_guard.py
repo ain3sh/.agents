@@ -19,64 +19,71 @@ INCIDENT = (
 )
 
 
-class WaitGuardTest(unittest.TestCase):
-    def analyze(self, command: str, *, background: bool = False) -> str | None:
-        return _violation(command, fire_and_forget=background)
+RUN_WAIT = "pr-watch https://github.com/<owner>/<name>/actions/runs/<run-id>"
 
+
+def hook(tool_input: dict[str, object]) -> str:
+    payload = {
+        "session_id": "s",
+        "transcript_path": "/tmp/t.jsonl",
+        "cwd": "/tmp",
+        "permission_mode": "default",
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Execute",
+        "tool_input": tool_input,
+    }
+    result = subprocess.run(
+        [sys.executable, str(WAIT_GUARD)],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result.stdout + result.stderr
+
+
+class WaitGuardTest(unittest.TestCase):
     def test_rejects_the_incident_poll_loop(self) -> None:
         self.assertEqual(
-            self.analyze(INCIDENT), "this polls GitHub state with sleep or watch"
+            _violation(INCIDENT), "this polls GitHub state with sleep or watch"
         )
-        self.assertIsNotNone(self.analyze(INCIDENT, background=True))
 
     def test_rejects_while_loops_and_api_polls(self) -> None:
         command = (
             "while true; do gh api repos/o/r/commits/abc/check-runs "
             "--jq .total_count; sleep 30; done"
         )
-        self.assertIsNotNone(self.analyze(command))
-        self.assertIsNotNone(self.analyze("watch -n 60 gh run list --limit 3"))
-
-    def test_rejects_foreground_blocking_watch_only(self) -> None:
-        for command in ("gh run watch 123 --exit-status", "gh pr checks 7 --watch"):
-            self.assertEqual(
-                self.analyze(command), "this blocks the turn on a GitHub watch"
-            )
-            self.assertIsNone(self.analyze(command, background=True))
+        self.assertIsNotNone(_violation(command))
+        self.assertIsNotNone(_violation("watch -n 60 gh run list --limit 3"))
 
     def test_allows_one_shot_queries_and_the_watcher(self) -> None:
         for command in (
             "gh pr checks 30614 --repo Factory-AI/factory-mono",
             "gh run view 41528162681 --log-failed",
             "~/.agents/skills/babysit/scripts/pr-watch 30614 --repo o/r",
+            "~/.agents/skills/babysit/scripts/pr-watch https://github.com/o/r/actions/runs/9",
             "sleep 5 && curl -s localhost:3000/health",
             "gh run rerun 41528162681 --failed",
         ):
-            self.assertIsNone(self.analyze(command), command)
+            self.assertIsNone(_violation(command), command)
 
     def test_ignores_heredoc_bodies(self) -> None:
         command = "cat > /tmp/notes.md <<'EOF'\nsleep 60; gh pr checks 1\nEOF"
-        self.assertIsNone(self.analyze(command))
+        self.assertIsNone(_violation(command))
 
     def test_registered_hook_denies_with_the_watcher_grammar(self) -> None:
-        payload = {
-            "session_id": "s",
-            "transcript_path": "/tmp/t.jsonl",
-            "cwd": "/tmp",
-            "permission_mode": "default",
-            "hook_event_name": "PreToolUse",
-            "tool_name": "Execute",
-            "tool_input": {"command": INCIDENT},
-        }
-        result = subprocess.run(
-            [sys.executable, str(WAIT_GUARD)],
-            input=json.dumps(payload),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        self.assertIn("pr-watch", result.stdout + result.stderr)
-        self.assertIn("deny", result.stdout + result.stderr)
+        output = hook({"command": INCIDENT})
+        self.assertIn("pr-watch", output)
+        self.assertIn("deny", output)
+
+    def test_registered_hook_denies_a_background_gh_watch_with_the_run_grammar(
+        self,
+    ) -> None:
+        for command in ("gh run watch 123 --exit-status", "gh pr checks 7 --watch"):
+            output = hook({"command": command, "fireAndForget": True})
+            self.assertIn("deny", output, command)
+            self.assertIn(RUN_WAIT, output, command)
+            self.assertNotIn("run watch", output, command)
 
 
 if __name__ == "__main__":

@@ -113,9 +113,10 @@ tools = [
 ]
 
 [hooks.pre_tool_use.waits]
-# Deny in-turn waiting on GitHub (sleep/watch poll loops around gh PR or CI
-# queries, and foreground `gh run watch` / `gh pr checks --watch`); the deny
-# hands back babysit's pr-watch as a fireAndForget job. Fails open.
+# Deny polling GitHub, foreground or fireAndForget (sleep/watch poll loops
+# around gh PR or CI queries, and `gh run watch` / `gh pr checks --watch`); the
+# deny hands back babysit's pr-watch on a PR or run URL as a fireAndForget job.
+# Fails open.
 enabled = true
 
 [hooks.pre_tool_use.heldout]

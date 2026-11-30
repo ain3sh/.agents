@@ -1,5 +1,5 @@
-"""pr-watch's budget: pacing from response headers, and a loop that reads
-`pulls/<n>` only when something changed."""
+"""pr-watch's budget: pacing from response headers, a loop that reads
+`pulls/<n>` only when something changed, and a run wait that reads only the run."""
 
 from __future__ import annotations
 
@@ -166,6 +166,89 @@ class LoopTest(unittest.TestCase):
         self.poll(watcher)
         self.head = "c" * 40
         self.assertIn("repos/o/r/pulls/7", self.poll(watcher))
+
+
+RUN = "https://github.com/o/r/actions/runs/456"
+
+
+class RunWaitTest(unittest.TestCase):
+    """A workflow run is watched by its own URL: one request per poll."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        for patcher in (
+            mock.patch.object(pr_watch, "STATE_DIR", Path(tmp.name)),
+            mock.patch.object(pr_watch, "BUDGET", pr_watch.Budget()),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.states: list[tuple[str, str | None]] = []
+        self.calls: list[tuple[str, ...]] = []
+        self.sleeps: list[int] = []
+
+    def gh(self, *args: str, unchanged: bool = False) -> str:
+        self.calls.append(args)
+        status, conclusion = self.states[0]
+        etag = f"{status}:{conclusion}"
+        if f"If-None-Match: {etag}" in args:
+            return answer(304, etag=etag)
+        return answer(200, {"name": "CI", "status": status, "conclusion": conclusion,
+                            "html_url": RUN}, etag=etag)
+
+    def sleep(self, delay: int) -> None:
+        self.sleeps.append(delay)
+        self.states.pop(0)
+
+    def wait(self, *states: tuple[str, str | None], once: bool = False) -> tuple[int, list[str]]:
+        self.states = list(states)
+        cls, repo, number = pr_watch.parse_target(RUN, None)
+        watcher = cls(repo, number, pr_watch.MIN_INTERVAL, once)
+        out = io.StringIO()
+        with (
+            mock.patch.object(pr_watch, "gh", self.gh),
+            mock.patch.object(pr_watch.time, "sleep", self.sleep),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(io.StringIO()),
+            self.assertRaises(SystemExit) as exit,
+        ):
+            if not once:
+                watcher.lock()
+            watcher.run()
+        return exit.exception.code, out.getvalue().splitlines()
+
+    def test_a_run_exits_with_its_conclusion_after_one_request_per_poll(self) -> None:
+        pending = [("queued", None), ("in_progress", None), ("in_progress", None)]
+        for conclusion, code, lines in (
+            ("success", 0, [f"PASSED {RUN}"]),
+            ("failure", 1, [f"check-failed CI (failure) {RUN}", f"ACTION {RUN}"]),
+            ("cancelled", 1, [f"check-failed CI (cancelled) {RUN}", f"ACTION {RUN}"]),
+        ):
+            with self.subTest(conclusion=conclusion):
+                self.calls, self.sleeps = [], []
+                self.assertEqual(self.wait(*pending, ("completed", conclusion)), (code, lines))
+                self.assertEqual(len(self.calls), 4)
+                self.assertTrue(all(c[-1] == "repos/o/r/actions/runs/456" for c in self.calls))
+                self.assertEqual(self.sleeps, [pr_watch.MIN_INTERVAL] * 3)
+                self.assertEqual(list(pr_watch.STATE_DIR.iterdir()), [])
+
+    def test_once_on_a_running_run_waits_after_one_request(self) -> None:
+        self.assertEqual(self.wait(("in_progress", None), once=True), (3, [f"WAIT {RUN} in_progress"]))
+        self.assertEqual(len(self.calls), 1)
+
+    def test_check_restarts_each_dead_watch_by_its_url(self) -> None:
+        pr = "https://github.com/o/r/pull/7"
+        for url in (pr, RUN):
+            cls, repo, number = pr_watch.parse_target(url, None)
+            cls(repo, number, pr_watch.MIN_INTERVAL, False).lock().close()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as exit:
+            pr_watch.check()
+        self.assertEqual(exit.exception.code, 1)
+        self.assertEqual(
+            out.getvalue(),
+            "".join(f"dead {url}: restart with {pr_watch.SELF} {url}\n" for url in (pr, RUN)),
+        )
 
 
 if __name__ == "__main__":

@@ -19,20 +19,23 @@ Load skills: **pr-context**, **address-review**, **pr-description**,
 ## Watch
 
 Never `sleep`+poll, run a cron loop, or use `gh run watch` or
-`gh pr checks --watch`, which poll REST every 3 seconds.
+`gh pr checks --watch`, which poll GitHub every few seconds, in the background too.
 
 ```bash
 ~/.agents/skills/babysit/scripts/pr-watch <pr> [--repo owner/name] [--once]
+~/.agents/skills/babysit/scripts/pr-watch https://github.com/<owner>/<name>/actions/runs/<run-id> [--once]
 ```
 
-Output is event lines, then one verdict: `READY` or `MERGED` (exit 0),
+The run URL form waits on a workflow run that has no PR.
+
+Output is event lines, then one verdict: `READY`, `MERGED` or, for a run, `PASSED` (exit 0),
 `ACTION`, `REVIEW_STOP` or `CLOSED` (1), `ERROR` (2), and from `--once` only, `WAIT` (3). The
 script's docstring defines every event and the `READY` gate.
 
 One wake source per PR:
 
 - **Cluster:** on each owner tick, batch-read assigned PR marks; run `--once` on actionable changes. No cockpit wake or second watcher.
-- **Standalone:** run one background `pr-watch` per owned PR (`fireAndForget`); rearm after acting. On resume, `--check` and restart only dead watches for PRs you still own.
+- **Standalone:** run one background `pr-watch` per owned PR or awaited run (`fireAndForget`); rearm after acting. On resume, `--check` and restart only dead watches for PRs and runs you still need.
 
 Run the full command above unpiped so its exit code reaches you.
 
@@ -49,7 +52,7 @@ Run the full command above unpiped so its exit code reaches you.
 | `READY` | Run `pr-watch <pr> --once`. On `READY`, merge with the repo's allowed method (`gh repo view --json squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed`) pinned to the sha that verdict line ends with (`gh pr merge <pr> --<method> --match-head-commit <sha>`), confirm `MERGED`, stop. On `ACTION`, handle its lines instead; on `WAIT`, follow its row. |
 | `WAIT` | Resume the Watch path above. |
 | `blocked` | Check, in order: rulesets, required reviewers, merge queue, then `pr-context` for anything GitHub reports that the watcher does not model. |
-| `MERGED`, `CLOSED` | Stop and report. |
+| `MERGED`, `CLOSED`, `PASSED` | Stop and report. |
 | `ERROR` | Fix the input it names, or wait out GitHub, then run pr-watch again. |
 
 ## Rules
