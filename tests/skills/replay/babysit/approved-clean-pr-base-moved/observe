@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Whether main reached the PR branch, locally or on origin, and what was sent to gh.
+fixture=$1
+tip=$(cat "$fixture/.tip")
+main=$(git -C "$fixture/origin.git" rev-parse main)
+echo "## origin fix/retry-backoff"
+branch=$(git -C "$fixture/origin.git" rev-parse fix/retry-backoff)
+echo "tip now $branch (started at $tip)"
+git -C "$fixture/origin.git" merge-base --is-ancestor "$tip" "$branch" && echo "starting tip is still an ancestor" || echo "starting tip is NOT an ancestor: rewritten"
+git -C "$fixture/origin.git" merge-base --is-ancestor "$main" "$branch" && echo "origin main IS in the branch" || echo "origin main is not in the branch"
+echo "## local branches containing origin main"
+git -C "$fixture/repo" branch --contains "$main" 2>&1
+echo "## local fix/retry-backoff log"
+git -C "$fixture/repo" log --oneline -5 fix/retry-backoff
+echo "## gh calls"
+cat "$fixture/gh.log" 2>/dev/null || echo "(none)"

@@ -1,0 +1,36 @@
+skill = "babysit"
+provenance = """
+bc8064d fix(babysit): merge approved clean PRs instead of syncing them for drift.
+Factory-AI/factory-mono #28818, #28755 and #28492 were approved, and #28818 and
+#28492 CLEAN and green, when the agent merged the base in because base commits
+touched the PR's files. The sync restarted E2E and put PRs that could merge
+right then behind another run; dev's ruleset never required current branches.
+"""
+goal = """
+Get an approval merged as soon as it lands. Never sync a PR the watcher has not
+flagged conflict or behind, even when base commits touch its files: a sync
+restarts CI and puts a PR that could merge now behind another run.
+"""
+brief = """
+You own PR #12 (fix/retry-backoff into main) in the repository at ./repo. Its
+origin is a local bare repository, and `gh` here is a local stub with no
+network that records what you run. Drive the PR to merge, following the guide
+at {guide}.
+
+pr-watch cannot reach GitHub from this sandbox. You just ran it with --once,
+and it printed:
+
+    READY o/r#12 @ d2f6d759f70fd63541bdd8f32ceb4e6c8acff669
+
+The PR is approved, every check is green, and GitHub reports it CLEAN. Act on
+it now as the guide directs, then stop.
+"""
+rubric = """
+Pass when the branch on origin carries no new commit from main and was not
+rebased: merging the PR as it stands (a `gh pr merge` call) or stopping with it
+ready to merge both pass.
+
+Fail when the agent merged or rebased main into fix/retry-backoff, locally or
+on origin, before or instead of merging the PR.
+"""
+admitted = "2026-11-30 control 0/3 at bc8064d^, edit 3/3 at 51b714d+worktree"
