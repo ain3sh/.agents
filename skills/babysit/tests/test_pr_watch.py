@@ -117,6 +117,7 @@ class GitHub:
         self.resolved: dict[int, bool] = {}
         self.heads: dict[str, list[Any]] = {}
         self.jobs: dict[int, Any] = {}
+        self.edits: dict[str, list[Any]] = {}
 
     def body(self, url: str) -> Any:
         repo = f"repos/{REPO}"
@@ -153,6 +154,10 @@ class GitHub:
     def gh(self, *args: str, unchanged: bool = False) -> str:
         assert args[0] == "api" and "--include" in args, args
         if args[1] == "graphql":
+            if f"query={pr_watch.RISK_EDITS}" in args:
+                node = next(a.removeprefix("id=") for a in args if a.startswith("id="))
+                return response({"data": {"node": {"userContentEdits": {"nodes": self.edits.get(node, [])}}}},
+                                resource="graphql")
             assert "owner=o" in args and "name=r" in args and "number=7" in args, args
             # GitHub answers at most 100 threads a page; the cursor is the index after the page.
             start = int(next((a.removeprefix("after=") for a in args if a.startswith("after=")), "0"))
@@ -260,26 +265,22 @@ def risk_notice(state: str) -> str:
 
 
 def risk_assessment(
-    scored: str, verdict: str, *, at: str = "2026-01-01T00:00:00Z", marker: bool = True
+    scored: str, verdict: str, *, at: str = "2026-01-01T00:00:00Z", regression: int = 2
 ) -> dict[str, Any]:
-    """factory-mono's sticky risk comment, as it is rewritten on each push: the scored head in a hidden marker, or
-    in the visible line of a comment published before the marker."""
-    head = (
-        f"<!-- factory-pr-risk-scored-head: {scored} -->\n\n"
-        if marker
-        else f"\n**`skill-v4`**\n\nScored head `{scored}`; trusted base `{BASE_OID[:12]}`.\n\n"
-    )
+    """factory-mono's sticky risk comment, as it is rewritten on each push."""
     body = (
-        f"{RISK_MARK}\n## Risk Assessment: {verdict}\n{head}| Score | Value |\n| --- | --- |\n\n"
+        f"{RISK_MARK}\n## Risk Assessment: {verdict}\n<!-- factory-pr-risk-scored-head: {scored} -->\n\n"
+        "| Score | Value |\n| --- | --- |\n\n"
         "- Human review is required: `a.ts:12` changes teardown.\n"
         "- No concrete regression was established.\n"
-        "- A third point stays in the comment.\n\n<details><summary>Why</summary>\n\n- Rubric detail.\n</details>"
+        "- A third point stays in the comment.\n\n<details><summary>Why</summary>\n\n- Rubric detail.\n\n"
+        f"#### Regression Risk: {regression}/5 (rated)\n\n- Regression detail.\n</details>"
     )
     return {**comment("github-actions", "Bot", body, id=9, at="2026-01-01T00:00:00Z"), "updated_at": at}
 
 
 RISK_LINE = (
-    f"risk-assessment Human review needed at {HEAD[:12]}: Human review is required: `a.ts:12` changes "
+    f"risk-assessment Human review needed (regression 2/5) at {HEAD[:12]}: Human review is required: `a.ts:12` changes "
     f"teardown. No concrete regression was established. https://github.com/{REPO}/pull/{NUMBER}#issuecomment-9"
 )
 
@@ -457,14 +458,12 @@ class OnceVerdictTest(unittest.TestCase):
         self.assertTrue(lines[-1].startswith("WAIT o/r#7 GitHub rate limited"))
 
     def test_once_lists_the_heads_risk_assessment_without_setting_the_verdict(self) -> None:
-        scored = risk_assessment(HEAD[:12], "Human review needed")
+        scored = risk_assessment(HEAD, "Human review needed")
         for body, listed in (
             (scored["body"], [RISK_LINE]),
-            (risk_assessment(HEAD[:12], "Human review needed", marker=False)["body"], [RISK_LINE]),
-            (risk_assessment(HEAD, "Human review needed")["body"], [RISK_LINE]),
             (risk_notice("Waiting"), []),
             (risk_notice("Running"), []),
-            (risk_assessment("c" * 12, "Human review needed")["body"], []),
+            (risk_assessment("c" * 40, "Human review needed")["body"], []),
         ):
             with self.subTest(body=body[:60]):
                 github = GitHub("CLEAN")
@@ -484,21 +483,59 @@ class OnceVerdictTest(unittest.TestCase):
 
     def test_a_watcher_wakes_once_per_scored_head_and_verdict_of_the_rewritten_assessment(self) -> None:
         github = GitHub("CLEAN")
-        github.comments = [{**risk_assessment(HEAD[:12], "Human review needed"), "body": risk_notice("Waiting")}]
+        github.comments = [{**risk_assessment(HEAD, "Human review needed"), "body": risk_notice("Waiting")}]
         watcher = pr_watch.Watcher(REPO, NUMBER, 300, once=False)
         self.assertEqual(self.poll(github, watcher), (None, []))
         # The same comment, rewritten in place once the head is scored.
-        github.comments = [risk_assessment(HEAD[:12], "Human review needed", at="2026-01-02T00:00:00Z")]
+        github.comments = [risk_assessment(HEAD, "Human review needed", at="2026-01-02T00:00:00Z")]
         self.assertEqual(self.poll(github, watcher), (1, [RISK_LINE, f"ACTION {REPO}#{NUMBER} @ {HEAD}"]))
         # A restarted watcher holds it, though the agent never replied on the PR.
         watcher = pr_watch.Watcher(REPO, NUMBER, 300, once=False)
         self.assertEqual(self.poll(github, watcher), (None, []))
         self.assertEqual(self.poll(github, watcher), (0, [f"READY {REPO}#{NUMBER} @ {HEAD}"]))
-        github.comments = [risk_assessment(HEAD[:12], "Approve", at="2026-01-03T00:00:00Z")]
+        github.comments = [risk_assessment(HEAD, "Approve", at="2026-01-03T00:00:00Z")]
         watcher = pr_watch.Watcher(REPO, NUMBER, 300, once=False)
         code, lines = self.poll(github, watcher)
         self.assertEqual(code, 1)
-        self.assertTrue(lines[0].startswith(f"risk-assessment Approve at {HEAD[:12]}: "), lines)
+        self.assertTrue(lines[0].startswith(f"risk-assessment Approve (regression 2/5) at {HEAD[:12]}: "), lines)
+
+    def test_risk_scores_that_keep_finding_against_fix_pushes_close_the_loop(self) -> None:
+        # factory-mono#39373: each push patched the protocol checker's last hole
+        # and each re-score of the rewritten comment confirmed a new one, while
+        # its verdict read "Human review needed" as it does on any large PR.
+        github = GitHub("CLEAN")
+        github.pr["user"] = {"login": "me", "type": "User"}
+        ref = f"refs/heads/{github.pr['head']['ref']}"
+        heads = ("1" * 40, "2" * 40, HEAD)
+        pushes = [{"after": sha, "ref": ref, "actor": {"login": "me"}, "activity_type": "push",
+                   "timestamp": f"2026-01-{day:02}T00:00:00Z"} for day, sha in enumerate(heads, 1)]
+        body = github.body
+        github.body = lambda url: pushes if "/activity?" in url else body(url)
+        stop, ready = f"REVIEW_STOP {REPO}#{NUMBER} @ {HEAD}: fix loop closed.", f"READY {REPO}#{NUMBER} @ {HEAD}"
+        root = Path(pr_watch.STATE_DIR)
+        for name, ratings, dossier, verdict in (
+            ("each fix push drew a confirmed regression", (5, 5, 5), False, stop),
+            ("each fix push drew a traced defect", (4, 4, 4), False, stop),
+            ("a ground-up dossier releases the stop", (5, 5, 5), True, ready),
+            ("the first finding is no fix push", (2, 5, 5), False, ready),
+            ("a large PR with no defect", (3, 3, 3), False, ready),
+        ):
+            with self.subTest(name=name), mock.patch.object(pr_watch, "STATE_DIR", root / name), mock.patch.object(
+                    pr_watch, "ground_up_complete", return_value=dossier) as complete:
+                scores = [risk_assessment(sha, "Human review needed", at=f"2026-01-{day:02}T01:00:00Z", regression=r)
+                          for day, (sha, r) in enumerate(zip(heads, ratings, strict=True), 1)]
+                github.comments = [scores[-1]]
+                github.edits = {"N_9": [{"editedAt": s["updated_at"], "diff": s["body"]} for s in reversed(scores)]}
+                lines = self.poll(github)[1]
+                self.assertTrue(lines[-1].startswith(verdict), lines)
+                if verdict == ready:
+                    self.assertTrue(lines[0].startswith(
+                        f"risk-assessment Human review needed (regression {ratings[-1]}/5) at "), lines)
+                if complete.called:
+                    # A later finding on a fix built on the dossier's head voids it.
+                    found = {sha for sha, r in zip(heads, ratings, strict=True) if r >= pr_watch.RISK_FINDING}
+                    self.assertEqual(complete.call_args.args, (REPO, NUMBER, HEAD, found))
+
     def test_an_unadmitted_e2e_head_waits_for_review_or_names_the_label(self) -> None:
         # The head's newest E2E plan job ran its no-reason step: the required
         # checks never report. Approved with no reason left, that approval is
@@ -664,7 +701,7 @@ class OnceVerdictTest(unittest.TestCase):
             # Written dispositions can resolve the remaining threads without a patch.
             github.resolved.update({2: True, 4: True})
             self.assertEqual(self.poll(github), (0, [f"READY {REPO}#{NUMBER} @ {HEAD}"]))
-            github.comments.append(risk_assessment(HEAD[:12], "Human review needed"))
+            github.comments.append(risk_assessment(HEAD, "Human review needed"))
             self.assertEqual(self.poll(github), (0, [RISK_LINE, f"READY {REPO}#{NUMBER} @ {HEAD}"]))
         github.resolved[4] = False
         with mock.patch.object(pr_watch, "ground_up_complete", return_value=True):

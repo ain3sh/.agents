@@ -30,10 +30,11 @@ or dead without a verdict with the command that restarts it (exit 1 if any).
 waiting: ACTION when any line needs the agent, WAIT when only waiting lines
 remain, READY otherwise. Each failed optional check, and the risk assessment of
 the head, is listed whatever the verdict and never sets it, since what either
-means is the agent's call. It neither reads nor saves reported keys, though a
-MERGED or CLOSED verdict still deletes the PR's state. Run it whenever you
-need the PR's current state and immediately before merging; pin the merge to
-the head sha that the verdict line ends with.
+means is the agent's call; only REVIEW_STOP counts the assessment. It neither
+reads nor saves reported keys, though a MERGED or CLOSED verdict still deletes
+the PR's state. Run it whenever you need the PR's current state and
+immediately before merging; pin the merge to the head sha that the verdict
+line ends with.
 
 Stdout carries event lines, then one verdict line; progress goes to stderr.
 
@@ -43,7 +44,9 @@ Stdout carries event lines, then one verdict line; progress goes to stderr.
                   far the base moved
   MERGED  exit 0
   ACTION  exit 1  the event lines say what needs doing
-  REVIEW_STOP exit 1  two distinct agent fix pushes drew new bot findings.
+  REVIEW_STOP exit 1  two distinct agent fix pushes drew new bot findings: a
+                  thread a bot opened, or a risk assessment that rated the
+                  pushed head's regression risk 4/5 or worse.
                   Reply/ticket without another patch until a completed
                   ground-up dossier in the PR worktree covers this head: its
                   own, or an ancestor with no bot finding on a commit since.
@@ -69,9 +72,9 @@ Events
                 issue
   risk-assessment
                 the repository's risk assessment scored the PR's head: its
-                verdict and first points, once per head and verdict, however
-                often its comment is rewritten. Its waiting and running
-                notices, and a score of an older head, are status
+                verdict, regression risk and first points, once per head and
+                verdict, however often its comment is rewritten. Its waiting
+                and running notices, and a score of an older head, are status
   thread        a review thread that is unresolved and whose last submitted
                 comment is not the agent's, outdated or not: a review drafted
                 on an older commit is outdated the moment it is submitted
@@ -190,14 +193,26 @@ STATUS_BOTS = (
 # marker: a link, not feedback. Its other comments still count.
 LINEAR_BOT = "linear-code"
 LINKBACK = "<!-- linear-linkback -->"
-# The repository's risk assessment is one bot comment opening with
-# this marker, rewritten in place on every push: "Waiting" and "Running" until
-# it scores the head, then its verdict and the head it scored: in a hidden
-# marker, or in the visible line of a comment published before the marker.
+# The repository's risk assessment is one bot comment opening with this
+# marker, rewritten in place on every push: a waiting or running notice until
+# it scores the head, then its verdict, the head it scored in a hidden marker,
+# and a regression rating. Regression rates the head's own defects from 1/5
+# (none) through 4 (likely: a traced defect) to 5 (confirmed: a reproduced
+# one). The verdict also weighs size and reach, so a large PR with no defect
+# reads "Human review needed" on every head.
 RISK_MARK = "<!-- factory-pr-risk -->"
 DESC_BASE = re.compile(r"^<!-- pr-desc-base: ([0-9a-f]{7,40}) -->\r?$", re.MULTILINE)
 RISK_VERDICT = re.compile(r"^## Risk Assessment: (.+)$", re.MULTILINE)
-RISK_HEAD = re.compile(r"(?:<!-- factory-pr-risk-scored-head: |Scored head `)([0-9a-f]{7,40})")
+RISK_HEAD = re.compile(r"<!-- factory-pr-risk-scored-head: ([0-9a-f]{40}) -->")
+RISK_REGRESSION = re.compile(r"^#### Regression Risk: ([1-5])/5", re.MULTILINE)
+RISK_FINDING = 4
+# Only the comment's edit history keeps earlier heads' scores, newest first.
+# Its newest 100 versions hold every fix push the stop still needs to count.
+RISK_EDITS = """
+query($id: ID!) {
+  node(id: $id) { ... on IssueComment { userContentEdits(first: 100) { nodes { editedAt diff } } } }
+}
+"""
 PASSED = {"SUCCESS", "NEUTRAL", "SKIPPED"}
 # The E2E workflow (factory-mono GHA-016) releases its required checks only for
 # a head with a reason to run E2E: a standing approval of that exact commit, or
@@ -499,22 +514,39 @@ def noise(node: Json) -> bool:
     )
 
 
+def is_risk(node: Json) -> bool:
+    return not human(node) and node["body"].startswith(RISK_MARK)
+
+
+def score(body: str) -> tuple[str, str, int] | None:
+    """The head a version of the risk assessment scored, its verdict and its
+    regression rating; None for a notice that is still waiting or running."""
+    head, verdict, rating = RISK_HEAD.search(body), RISK_VERDICT.search(body), RISK_REGRESSION.search(body)
+    return (head[1], verdict[1], int(rating[1])) if head and verdict and rating else None
+
+
 def assessment(node: Json, head: str) -> tuple[str, str] | None:
     """The risk assessment's verdict on this head as an event, keyed by head
     and verdict so its in-place rewrites wake once each; None for any other
-    comment, a notice that is still waiting or running, or another head's score."""
-    body = node["body"]
-    if human(node) or not body.startswith(RISK_MARK):
+    comment, a notice, or another head's score."""
+    scored = score(node["body"]) if is_risk(node) else None
+    if not scored or scored[0] != head:
         return None
-    verdict, scored = RISK_VERDICT.search(body), RISK_HEAD.search(body)
-    if not (verdict and scored and head.startswith(scored[1])):
-        return None
-    summary = body.split("<details>", 1)[0]
+    _, verdict, rating = scored
+    summary = node["body"].split("<details>", 1)[0]
     bullets = [line[2:] for line in summary.splitlines() if line.startswith("- ")][:2]
-    return (
-        f"risk:{head}:{verdict[1]}",
-        f"risk-assessment {verdict[1]} at {head[:12]}: {snippet(' '.join(bullets), 240)} {node['url']}",
-    )
+    points = snippet(" ".join(bullets), 240)
+    return f"risk:{head}:{verdict}", f"risk-assessment {verdict} (regression {rating}/5) at {head[:12]}: {points} {node['url']}"
+
+
+def risk_findings(versions: Iterable[tuple[str, str]]) -> dict[str, str]:
+    """Each head a version of the risk assessment rated a likely or confirmed
+    regression, with when it first said so."""
+    found: dict[str, str] = {}
+    for body, when in versions:
+        if (scored := score(body)) and scored[2] >= RISK_FINDING:
+            found[scored[0]] = min(found.get(scored[0], when), when)
+    return found
 
 
 def stamp(node: Json) -> str:
@@ -545,12 +577,14 @@ def bot_findings(threads: dict[int, list[Json]], reviews_by_id: dict[int, Json]
 
 
 def reviewed_fixes(threads: dict[int, list[Json]], reviews_by_id: dict[int, Json],
-                   author: Json) -> dict[str, tuple[str, str]]:
-    """For each reviewed fix tip, bound its push between two bot reviews.
-    A human account is shared: require its agent-marked Fix receipt as well.
-    A reply's commit_id is its thread anchor, not the fix it shipped."""
+                   scored: dict[str, str], author: Json) -> dict[str, tuple[str, str]]:
+    """For each reviewed fix tip, bound its push between the first bot finding
+    and its own. A risk score judges a whole head, as does any review of a
+    bot's PR. A human account is shared: a thread on its PR also needs the
+    agent-marked Fix receipt. A reply's commit_id is its thread anchor, not
+    the fix it shipped."""
     fixes: set[tuple[str, str, str]] = set()
-    findings: dict[str, list[str]] = {}
+    findings = {sha: [when] for sha, when in scored.items()}
     for thread, sha, when in bot_findings(threads, reviews_by_id):
         findings.setdefault(sha, []).append(when)
         for reply in thread[1:]:
@@ -560,12 +594,15 @@ def reviewed_fixes(threads: dict[int, list[Json]], reviews_by_id: dict[int, Json
                 continue
             for receipt in FIX_RECEIPT.findall(reply["body"]):
                 fixes.update((token, when, sha) for token in COMMIT_REF.findall(receipt))
+    if not findings:
+        return {}
+    first, origin = min((min(times), sha) for sha, times in findings.items())
+    judged = findings if author["type"] == "Bot" else scored
+    result = {sha: (first, max(findings[sha])) for sha in judged if sha != origin}
+    if author["type"] == "Bot":
+        return result
     # An old-head review arriving late is still actionable but cannot stand
     # in for a review of another fix. Ambiguous abbreviations prove neither.
-    if author["type"] == "Bot":
-        first = min(((min(times), sha) for sha, times in findings.items()), default=None)
-        return {sha: (first[0], max(times)) for sha, times in findings.items() if first and sha != first[1]}
-    result = {}
     for token, original, old_sha in fixes:
         matches = [sha for sha in findings if sha.startswith(token)]
         if len(matches) == 1 and matches[0] != old_sha:
@@ -691,6 +728,8 @@ class Watcher:
         self.delay = interval
         self.rest = Rest(STATE_DIR / f"{slug}.rest.json")
         self.review_snapshot: tuple[str, list[Json]] | None = None
+        self.risk: tuple[tuple[str, str], dict[str, str]] | None = None
+        self.scored: dict[str, str] = {}
         self.started = SELF.stat().st_mtime
 
     def lock(self) -> Any:
@@ -790,12 +829,16 @@ class Watcher:
             threads.setdefault(c.get("in_reply_to_id") or c["id"], []).append(c)
         resolved = self.resolution(notes)
         reviews_by_id = {r["databaseId"]: r for r in reviewed}
-        self.finding_shas = {sha for _, sha, _ in bot_findings(threads, reviews_by_id)}
+        issue_comments = [
+            self.note(c, viewerDidAuthor=(c.get("user") or {}).get("node_id") == viewer) for c in comments
+        ]
+        self.scored = self.read_risk(issue_comments)
+        self.finding_shas = {sha for _, sha, _ in bot_findings(threads, reviews_by_id)} | self.scored.keys()
         # REST already persists each PR's paginated inputs. Recompute the
         # distinct heads, never increment on a poll or count commits in a push.
         author = p.get("user")
         if author and p["state"] == "open" and not self.stop_path.exists():
-            fixes = reviewed_fixes(threads, reviews_by_id, author)
+            fixes = reviewed_fixes(threads, reviews_by_id, self.scored, author)
             source = p["head"].get("repo")
             if len(fixes) >= 2 and source:
                 ref = f"refs/heads/{p['head']['ref']}"
@@ -832,9 +875,7 @@ class Watcher:
                 *({"__typename": "StatusContext", "context": s["context"], "state": s["state"].upper(),
                    "targetUrl": s["target_url"]} for s in statuses),
             ]}}}}]},
-            "comments": {"nodes": [
-                self.note(c, viewerDidAuthor=(c.get("user") or {}).get("node_id") == viewer) for c in comments
-            ]},
+            "comments": {"nodes": issue_comments},
             "reviews": {"nodes": reviewed},
             "reviewThreads": {"nodes": [
                 {
@@ -862,6 +903,20 @@ class Watcher:
             if not page["pageInfo"]["hasNextPage"]:
                 return data["viewer"]["id"], nodes
             after = {"after": page["pageInfo"]["endCursor"]}
+
+    def read_risk(self, comments: list[Json]) -> dict[str, str]:
+        """risk_findings over every version of the risk assessment, reread
+        only when its comment changes."""
+        node = next((c for c in comments if is_risk(c)), None)
+        if not node:
+            return {}
+        version = (node["id"], stamp(node))
+        if not self.risk or self.risk[0] != version:
+            edits = graphql(RISK_EDITS, id=node["id"])["node"]["userContentEdits"]["nodes"]
+            self.risk = version, risk_findings([
+                (node["body"], stamp(node)), *((e["diff"] or "", e["editedAt"]) for e in edits)
+            ])
+        return self.risk[1]
 
     def remote_head(self, pr: Json) -> str | None:
         """The PR's head by `git ls-remote`, which spends no API budget; None
@@ -1177,7 +1232,9 @@ class Watcher:
         feedback = list(self.feedback(pr))
         if self.stop_path.exists():
             actions, _ = self.evaluate(pr, checks, gating, stable=True)
-            if (feedback or actions) and not ground_up_complete(
+            # The assessment never resolves, so its finding on this head holds
+            # the stop until a dossier covers it.
+            if (feedback or actions or head in self.scored) and not ground_up_complete(
                     self.repo, self.number, head, self.finding_shas):
                 key = f"review-stop:{head}"
                 if self.once or key not in self.reported:
