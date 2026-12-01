@@ -284,6 +284,14 @@ RISK_LINE = (
     f"teardown. No concrete regression was established. https://github.com/{REPO}/pull/{NUMBER}#issuecomment-9"
 )
 
+STOPPED_RISK_LINE = RISK_LINE.replace("(regression 2/5)", "(regression 4/5)")
+STOP_LINE = (
+    f"REVIEW_STOP {REPO}#{NUMBER} @ {HEAD}: fix loop closed. No patch or push. Reply to remaining findings; "
+    "ticket and link what no user can hit. Run /review-pr ground-up on this PR, including its deeper pass; "
+    "only a completed .agents/review.md for this head, or for an ancestor with no bot finding since, "
+    "reopens fixing. Recheck with --once."
+)
+
 # factory-mono#28805: dev's base-filtered test never reports on the stack,
 # while an optional Vercel status fails and duplicate Validate PR runs cancel.
 STACK_28805 = (
@@ -722,16 +730,17 @@ class OnceVerdictTest(unittest.TestCase):
         pushes[-1]["actor"]["login"] = "other"
         self.assertEqual(self.poll(github)[1][-1].split()[0], "ACTION")
         pushes[-1]["actor"]["login"] = "me"
+        url = f"https://github.com/{REPO}/pull/{NUMBER}#issuecomment-"
+        findings = [f"thread from reviewer on a.py: Bad rounding. {url}{n}" for n in (2, 4)]
+        unresolved = f"unresolved review threads (2): {url}2 {url}4"
         with mock.patch.object(pr_watch, "ground_up_complete", return_value=False):
-            for once in (True, False, True):
-                code, lines = self.poll(github, pr_watch.Watcher(REPO, NUMBER, 300, once))
-                self.assertEqual(code, 1)
-                self.assertEqual(len(lines), 1)
-                self.assertTrue(lines[0].startswith(f"REVIEW_STOP {REPO}#{NUMBER} @ {HEAD}"))
+            # A watcher's first snapshot is unsettled, so it lists no unresolved line yet.
+            for once, listed in ((True, [*findings, unresolved]), (False, findings), (True, [*findings, unresolved])):
+                self.assertEqual(self.poll(github, pr_watch.Watcher(REPO, NUMBER, 300, once)), (1, [*listed, STOP_LINE]))
             # The watcher wakes once; a foreground recheck never hides the stop.
             self.assertEqual(self.poll(github, pr_watch.Watcher(REPO, NUMBER, 300, False)), (None, []))
             pushes.clear()
-            self.assertTrue(self.poll(github)[1][0].startswith("REVIEW_STOP "))
+            self.assertEqual(self.poll(github)[1][-1], STOP_LINE)
             # Written dispositions can resolve the remaining threads without a patch.
             github.resolved.update({2: True, 4: True})
             self.assertEqual(self.poll(github), (0, [f"READY {REPO}#{NUMBER} @ {HEAD}"]))
@@ -797,7 +806,66 @@ class OnceVerdictTest(unittest.TestCase):
         self.assertEqual(self.poll(github)[1][-1].split()[0], "ACTION")
         activity[-1]["actor"] = github.pr["user"]
         with mock.patch.object(pr_watch, "ground_up_complete", return_value=False):
-            self.assertTrue(self.poll(github)[1][0].startswith("REVIEW_STOP "))
+            self.assertEqual(self.poll(github)[1][-1], STOP_LINE)
+
+    def latched(self, github: GitHub) -> GitHub:
+        """A PR whose fix loop closed on a head the risk assessment found against."""
+        pr_watch.Watcher(REPO, NUMBER, 300, once=True).stop_path.touch()
+        github.comments.insert(0, risk_assessment(HEAD, "Human review needed", regression=4))
+        patch = mock.patch.object(pr_watch, "ground_up_complete", return_value=False)
+        patch.start()
+        self.addCleanup(patch.stop)
+        return github
+
+    def test_once_lists_every_open_line_before_its_review_stop(self) -> None:
+        github = self.latched(GitHub("DIRTY", checks=[check("lint", "failure"), check("test")]))
+        github.comments.append(comment("someone", "User", "Why split it?", id=5))
+        self.assertEqual(self.poll(github), (1, [
+            f"comment from someone: Why split it? https://github.com/{REPO}/pull/{NUMBER}#issuecomment-5",
+            "conflict: the branch conflicts with dev",
+            "check-failed lint (gating) https://ci/lint",
+            STOPPED_RISK_LINE,
+            STOP_LINE,
+        ]))
+
+    def test_once_lists_the_scored_head_and_its_waits_before_its_review_stop(self) -> None:
+        github = self.latched(GitHub("CLEAN", approved=False))
+        self.assertEqual(self.poll(github), (1, [STOPPED_RISK_LINE, "waiting: review: no approval", STOP_LINE]))
+
+    def test_a_watcher_under_a_review_stop_wakes_on_each_new_event(self) -> None:
+        github = self.latched(GitHub("CLEAN"))
+        asked = comment("someone", "User", "Why split it?", id=5)
+
+        def restart() -> tuple[int | None, list[str]]:
+            return self.poll(github, pr_watch.Watcher(REPO, NUMBER, 300, once=False))
+
+        woke = [restart(), restart()]
+        github.comments.append(asked)
+        woke.append(restart())
+        github.pr["mergeable_state"] = "dirty"
+        woke.append(restart())
+        self.assertEqual(woke, [
+            (1, [STOPPED_RISK_LINE, STOP_LINE]),
+            (None, []),
+            (1, [f"comment from someone: Why split it? {asked['html_url']}", STOP_LINE]),
+            (1, ["conflict: the branch conflicts with dev", STOP_LINE]),
+        ])
+
+    def test_a_stopped_watcher_saves_what_it_reported_before_it_frees_its_lock(self) -> None:
+        github = self.latched(GitHub("CLEAN"))
+        watcher = pr_watch.Watcher(REPO, NUMBER, 300, once=False)
+        saved: list[list[str]] = []
+        unlink = Path.unlink
+
+        def freeing(path: Path, *args: Any, **kwargs: Any) -> None:
+            if path == watcher.lock_path:
+                saved.append(json.loads(watcher.state_path.read_text()))
+            unlink(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "unlink", freeing):
+            self.assertEqual(self.poll(github, watcher), (1, [STOPPED_RISK_LINE, STOP_LINE]))
+        self.assertEqual(saved, [sorted(watcher.reported)])
+        self.assertIn(f"review-stop:{HEAD}", saved[0])
 
     def test_a_late_submitted_review_drafted_on_an_older_commit_is_feedback(self) -> None:
         # A pending review's comments keep their drafting time and are outdated
