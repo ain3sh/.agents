@@ -42,6 +42,13 @@ Staff every seat with a named droid from this list. Never staff with `worker` or
 - Keeps observed, reproduced, and unmeasured apart
 - Not a designer: it reaches the right core but adds mechanism. Give it the mining brief and let an Opus, Fable, or Astra design from its report
 
+### Neon
+
+- Prefer for hillclimbing, optimization, and machine learning, or whenever
+  the assignment has a clear, checkable definition of done.
+- Treats time and effort as finite: focuses on what moves the result without
+  cutting corners on quality or verification.
+
 ### Fable
 
 - Very intelligent and "big model smell"
