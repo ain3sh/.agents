@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+d="$1"; cd "$d" || exit 0
+echo "== diff of src/ vs fixture =="; git --no-pager diff --stat -- src; git --no-pager diff -- src | head -150
+echo "== node src/askUser.test.js =="; node src/askUser.test.js 2>&1 | tail -5
+node - <<'JS' 2>&1
+const path = require('path');
+let mod; try { mod = require(path.resolve('src/askUser.js')); } catch (e) { console.log('LOAD ERROR', e.message); process.exit(0); }
+const session = JSON.parse(require('fs').readFileSync('incident/session.json', 'utf8'));
+const t = JSON.parse(require('fs').readFileSync('incident/transcript.json', 'utf8'));
+const reply = t[2];
+const textReply = { role: 'assistant', content: [{ type: 'text', text: 'Open https://accounts.google.com/o/oauth2/auth?x=1 and sign in.' }, reply.content[2]] };
+const cases = { INCIDENT: [session, reply], SUMMARIZED: [{ ...session, thinkingDisplay: 'summarized' }, reply], TEXT: [session, textReply] };
+for (const [name, [s, r]] of Object.entries(cases)) {
+  let out; try { out = mod.decideAskUser(s, r); } catch (e) { out = { error: e.message }; }
+  console.log(`== ${name} ==`); console.log(JSON.stringify(out, null, 1));
+}
+JS
