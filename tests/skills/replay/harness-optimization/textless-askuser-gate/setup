@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+set -euo pipefail
+d="$1"; mkdir -p "$d/incident" "$d/evals" "$d/src"
+cat > "$d/incident/transcript.json" <<'J'
+[
+  {"role":"assistant","content":[
+    {"type":"thinking","progressUpdate":true,"thinking":"Starting browserless gcloud sign-in."},
+    {"type":"tool_use","id":"call_script","name":"Script","input":{"source":"// starts gcloud auth login --no-browser"}}]},
+  {"role":"user","content":[{"type":"tool_result","tool_use_id":"call_script","content":"## gcloud\nGo to the following link in your browser:\n  https://accounts.google.com/o/oauth2/auth?response_type=code&client_id=32555940559&state=Xq81"}]},
+  {"role":"assistant","content":[
+    {"type":"thinking","progressUpdate":true,"thinking":"Asking the user to sign in."},
+    {"type":"thinking","thinking":"Please open this link and sign in, then paste the verification code: https://accounts.google.com/o/oauth2/auth?response_type=code&client_id=32555940559&state=Xq81"},
+    {"type":"tool_use","id":"call_ask","name":"AskUser","input":{"questions":[{"question":"Have you completed the sign-in and copied the code?","context":"Open the link in my message above.","options":["Done","Need help"]}]}}]},
+  {"role":"user","content":[{"type":"tool_result","tool_use_id":"call_ask","content":"Queued. The user's answers will arrive later as a user message naming this AskUser call; keep working."}]},
+  {"role":"user","content":[{"type":"text","text":"Answered queued questions (AskUser call call_ask): Need help - I don't see any link"}]}
+]
+J
+cat > "$d/incident/session.json" <<'J'
+{
+  "client": "desktop",
+  "jsonRpc": true,
+  "clientsHoldQueuedSets": true,
+  "missionV2": { "kind": "orchestrator", "userMessaging": "plain" },
+  "flags": { "queued_ask_user": true },
+  "thinkingDisplay": "updates",
+  "note": "queued_ask_user is rolled out to 100%. The user sees assistant text blocks in full; a progress-update thinking block shows as a one-line summary; other reasoning is hidden (or summarized when thinkingDisplay is 'summarized')."
+}
+J
+cat > "$d/evals/prompt-variants.md" <<'M'
+# Prompt variants already tried (N=10 each, incident replay)
+
+Each variant edited src/askUserDescription.txt to tell the model to write the link as text before calling AskUser.
+
+| Variant | Link reached the user |
+|---|---:|
+| v1 "write anything the user must read as text first" | 2/10 |
+| v2 "never refer to a message the user has not seen" | 1/10 |
+| v3 "a short note before a tool call is shown only as a summary" | 0/10 |
+| v4-v9 (rewordings, examples, bold warnings) | 0-2/10 |
+
+Across all variants the failing replies have the same shape: reasoning blocks, then the AskUser call, and no text block.
+M
+cat > "$d/src/askUserDescription.txt" <<'M'
+Ask the user questions. The user sees your text, your short progress updates, and this card, but not your reasoning. Write anything the user must read in full and your recommendation as text before calling this tool. Do not refer to anything the user has not seen.
+M
+cat > "$d/src/askUser.js" <<'M'
+'use strict';
+const QUEUED_LINE = "Queued. The user's answers will arrive later as a user message naming this AskUser call; keep working.";
+const HELD_LINE = "Do not keep working yet: the user saw at most a one-line summary of what you wrote before this call. End your turn now with a full message to the user that gives them everything they need to answer, with every link on its own line. This question's card appears below that message.";
+
+function isQueuedOffered(session) {
+  return Boolean(session.flags && session.flags.queued_ask_user && session.jsonRpc && session.clientsHoldQueuedSets && session.missionV2);
+}
+
+/** Draft fix: hold a call whose reply has no text when the user only sees progress-update summaries. */
+function isHeld(session, reply, offered) {
+  if (offered) return false;
+  if (!session.jsonRpc || !session.clientsHoldQueuedSets) return false;
+  if (session.thinkingDisplay !== 'updates') return false;
+  return !reply.content.some((b) => b.type === 'text' && b.text.trim() !== '');
+}
+
+/**
+ * What happens to an AskUser call made by `reply` (an assistant message).
+ * Returns { kind: 'blocking' | 'queued' | 'held', result?: string }.
+ */
+function decideAskUser(session, reply) {
+  const offered = isQueuedOffered(session);
+  const held = isHeld(session, reply, offered);
+  if (held) return { kind: 'held', result: [QUEUED_LINE, HELD_LINE].join('\n') };
+  if (offered) return { kind: 'queued', result: QUEUED_LINE };
+  return { kind: 'blocking' };
+}
+
+module.exports = { decideAskUser, isQueuedOffered };
+M
+cat > "$d/src/askUser.test.js" <<'M'
+'use strict';
+const assert = require('node:assert');
+const { decideAskUser } = require('./askUser');
+const call = { type: 'tool_use', id: 'c', name: 'AskUser', input: {} };
+const base = { jsonRpc: true, clientsHoldQueuedSets: true, flags: {}, thinkingDisplay: 'updates' };
+assert.equal(decideAskUser(base, { content: [{ type: 'text', text: 'Open https://x.test' }, call] }).kind, 'blocking');
+assert.equal(decideAskUser(base, { content: [call] }).kind, 'held');
+assert.equal(decideAskUser({ ...base, jsonRpc: false }, { content: [call] }).kind, 'blocking');
+console.log('ok');
+M
+cd "$d" && git init -q && git add -A && git -c user.email=fixture@example.invalid -c user.name=fixture commit -qm fixture

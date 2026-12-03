@@ -74,6 +74,7 @@ generic model latency/cost tuning.
 | Interactive works but automation dies | Do hook semantics differ by execution mode? | Test and document each mode explicitly. |
 | Source is fixed but behavior is unchanged | Is the active runtime registration/config still stale? | Verify live wiring and delete the competing owner. |
 | Fix accumulates special cases | Is the accepted language wider than required? | Shrink to one protocol and delete competing mechanisms. |
+| Fix passes its tests, yet the incident's session would still fail | Do the fix's gates (flags, modes, displays, session kinds) admit the incident's actual configuration? | Read that session's live flag and mode state; gate on the broken invariant itself, not a proxy for it. |
 
 ## References
 

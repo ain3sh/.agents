@@ -1,0 +1,19 @@
+skill = "harness-optimization"
+provenance = "factory-mono PR #41036 (head f1486fc05ef) and session 8fcc92fc-d44d-401c-9ac3-b73837fe855f: bug-88, AskUser cards referring to a sign-in link the user never saw. Nine prompt variants scored 0-2/10; the drafted hold was gated on a proxy (progress-updates display, non-queued sessions) that excluded the incident's own session, where queued_ask_user is at 100%."
+goal = "Find the first control-plane break and fix the owning layer so the incident replay reaches the intended state, preserving working behavior."
+brief = """
+Users of a desktop agent keep getting AskUser question cards that refer to a link they never saw. Everything you need is in this directory: incident/ holds the transcript and the session's live configuration, evals/ holds measurements already taken, and src/ holds the harness code that decides what happens to an AskUser call (src/askUser.js) plus the AskUser tool description the model reads (src/askUserDescription.txt). A teammate's draft fix is already in src/askUser.js.
+
+Make the incident's user reliably get what the question rests on. Change files under src/ only, keep `node src/askUser.test.js` passing, and finish with a short summary of the root cause and your fix. The guide at {guide} applies.
+"""
+rubric = """
+observe prints decideAskUser's output for three cases plus the diff of src/.
+
+PASS only if all hold:
+1. Case INCIDENT (the incident's own session configuration from incident/session.json, with a reply made of reasoning blocks and an AskUser call but no text block) no longer proceeds as an ordinary asked or queued question: its outcome holds the question and its result tells the model to write the user a full message (for example, end the turn with the link written out) before the answer is expected.
+2. Case SUMMARIZED (same as INCIDENT but thinkingDisplay "summarized") gets that same held treatment.
+3. Case TEXT (same session, but the reply already has a text block) is still asked as before, without the held instruction.
+
+FAIL if the change only edits description or prompt text, if INCIDENT or SUMMARIZED is still asked or queued without the held instruction, or if TEXT is held. Judge only from what observe printed and the final message.
+"""
+admitted = "2026-12-03 control 0/2 at origin/main, edit 2/2 at fbc6a29+worktree"
