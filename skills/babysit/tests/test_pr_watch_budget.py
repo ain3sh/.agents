@@ -232,6 +232,12 @@ class RunWaitTest(unittest.TestCase):
                 self.assertEqual(self.sleeps, [60] * 3)
                 self.assertEqual(list(pr_watch.STATE_DIR.iterdir()), [])
 
+    def test_a_failed_run_names_the_skill_that_holds_its_move(self) -> None:
+        for conclusion, named in (("failure", True), ("success", False)):
+            with self.subTest(conclusion=conclusion), mock.patch.object(pr_watch, "log") as log:
+                self.wait(("completed", conclusion))
+                self.assertEqual(any("babysit" in call.args[0] for call in log.call_args_list), named)
+
     def test_once_on_a_running_run_waits_after_one_request(self) -> None:
         self.assertEqual(self.wait(("in_progress", None), once=True), (3, [f"WAIT {RUN} in_progress"]))
         self.assertEqual(len(self.calls), 1)

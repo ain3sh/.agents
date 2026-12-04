@@ -371,6 +371,12 @@ class OnceVerdictTest(unittest.TestCase):
             "conflict: the branch conflicts with dev", f"ACTION {REPO}#{NUMBER} @ {HEAD}",
         ]))
 
+    def test_an_action_names_the_skill_that_holds_its_moves(self) -> None:
+        for state, named in (("DIRTY", True), ("CLEAN", False)):
+            with self.subTest(state=state), mock.patch.object(pr_watch, "log") as log:
+                self.poll(GitHub(state))
+                self.assertEqual(any("babysit" in call.args[0] for call in log.call_args_list), named)
+
     def test_only_a_stale_description_marker_needs_refresh(self) -> None:
         github = GitHub("CLEAN")
         ready = (0, [f"READY {REPO}#{NUMBER} @ {HEAD}"])
