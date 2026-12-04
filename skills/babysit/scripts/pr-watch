@@ -36,13 +36,13 @@ the run is still going.
 
 --once evaluates the PR a single time and reports everything open now, without
 waiting: ACTION when any line needs the agent, WAIT when only waiting lines
-remain, READY otherwise. Each failed optional check, and the risk assessment of
-the head, is listed whatever the verdict and never sets it, since what either
-means is the agent's call; only REVIEW_STOP counts the assessment. It neither
-reads nor saves reported keys, though a MERGED or CLOSED verdict still deletes
-the PR's state. Run it whenever you need the PR's current state and
-immediately before merging; pin the merge to the head sha that the verdict
-line ends with.
+remain, READY otherwise, and REVIEW_STOP in place of each while the stop holds.
+Each failed optional check, and the risk assessment of the head, is listed
+whatever the verdict and never sets it, since what either means is the agent's
+call; only REVIEW_STOP counts the assessment. It neither reads nor saves
+reported keys, though a MERGED or CLOSED verdict still deletes the PR's state.
+Run it whenever you need the PR's current state and immediately before merging;
+pin the merge to the head sha that the verdict line ends with.
 
 Stdout carries event lines, then one verdict line; progress goes to stderr.
 
@@ -862,6 +862,10 @@ class Watcher(Watch):
         for key, line in self.events:
             print(line, flush=True)
             self.reported.add(key)
+        # The watcher that takes the lock next reads these keys, so they are
+        # saved before the lock goes; no other verdict writes them.
+        if not self.once and verdict in ("ACTION", "REVIEW_STOP"):
+            self.save()
         print(f"{verdict} {self.repo}#{self.number} {detail}".rstrip(), flush=True)
         # A lock file outlives only a watcher that died without a verdict, which
         # is what --check looks for.
@@ -870,8 +874,6 @@ class Watcher(Watch):
         if verdict in ("MERGED", "CLOSED"):
             self.state_path.unlink(missing_ok=True)
             self.stop_path.unlink(missing_ok=True)
-        elif self.events and not self.once:
-            self.save()
         sys.exit(code)
 
     def note(self, node: Json, **fields: Any) -> Json:
@@ -1341,33 +1343,26 @@ class Watcher(Watch):
         ]
         advisory += filter(None, (assessment(c, head) for c in pr["comments"]["nodes"]))
         feedback = list(self.feedback(pr))
-        if self.stop_path.exists():
-            actions, _ = self.evaluate(pr, checks, gating, stable=True)
-            # The assessment never resolves, so its finding on this head holds
-            # the stop until a dossier covers it.
-            if (feedback or actions or head in self.scored) and not ground_up_complete(
-                    self.repo, self.number, head, self.finding_shas):
-                key = f"review-stop:{head}"
-                if self.once or key not in self.reported:
-                    if not self.once:
-                        self.reported.add(key)
-                        self.save()
-                    self.finish("REVIEW_STOP", (
-                        f"@ {head}: fix loop closed. No patch or push. Reply to remaining findings; "
-                        "ticket and link what no user can hit. Run /review-pr ground-up on this PR, "
-                        "including its deeper pass; only a completed .agents/review.md for this head, "
-                        "or for an ancestor with no bot finding since, reopens fixing. Recheck with --once."
-                    ), 1)
-                return
+        actions, waits = self.evaluate(pr, checks, gating, stable=True)
+        # The assessment never resolves, so its finding on this head holds
+        # the stop until a dossier covers it.
+        stop = self.stop_path.exists() and bool(feedback or actions or head in self.scored) and not ground_up_complete(
+            self.repo, self.number, head, self.finding_shas)
+        detail = f"@ {head}"
+        if stop:
+            detail += (
+                ": fix loop closed. No patch or push. Reply to remaining findings; "
+                "ticket and link what no user can hit. Run /review-pr ground-up on this PR, "
+                "including its deeper pass; only a completed .agents/review.md for this head, "
+                "or for an ancestor with no bot finding since, reopens fixing. Recheck with --once."
+            )
         if self.once:
-            self.events.extend(feedback)
-            actions, waits = self.evaluate(pr, checks, gating, stable=True)
-            self.events += actions
+            self.events = feedback + actions
             verdict, code = (
-                ("ACTION", 1) if self.events else ("WAIT", 3) if waits else ("READY", 0)
+                ("REVIEW_STOP", 1) if stop else ("ACTION", 1) if self.events else ("WAIT", 3) if waits else ("READY", 0)
             )
             self.events += advisory + [("", f"waiting: {w}") for w in waits]
-            self.finish(verdict, f"@ {head}", code)
+            self.finish(verdict, detail, code)
 
         # Checks register a few seconds after a push; two identical polls in a
         # row keep a half-registered (or still empty) set from reading as green.
@@ -1377,8 +1372,8 @@ class Watcher(Watch):
             pr["mergeStateStatus"],
         )
         stable, self.previous = snapshot == self.previous, snapshot
-
-        actions, waits = self.evaluate(pr, checks, gating, stable)
+        if not stable:
+            actions, waits = self.evaluate(pr, checks, gating, stable)
         current = feedback + advisory + actions
         # Delivered feedback holds READY until the agent's next top-level word.
         # Holding on it silently would strand a PR nothing else will move.
@@ -1399,10 +1394,16 @@ class Watcher(Watch):
             self.reported.difference_update(cleared)
             self.save()
         self.events = [(key, line) for key, line in current if key not in self.reported]
-        if self.events:
-            self.finish("ACTION", f"@ {head}", 1)
-        if not actions and not feedback and not waits:
-            self.finish("READY", f"@ {head}", 0)
+        if stop:
+            # The stop wakes once per head, then on each event it has not reported.
+            key = f"review-stop:{head}"
+            if self.events or key not in self.reported:
+                self.reported.add(key)
+                self.finish("REVIEW_STOP", detail, 1)
+        elif self.events:
+            self.finish("ACTION", detail, 1)
+        elif not actions and not feedback and not waits:
+            self.finish("READY", detail, 0)
         status = f"{self.repo}#{self.number} @ {head[:7]}: " + "; ".join(
             waits or ["holding: every action here was already reported"]
         )
