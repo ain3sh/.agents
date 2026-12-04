@@ -69,12 +69,9 @@ Stdout carries event lines, then one verdict line; progress goes to stderr.
 Events
   check-failed  a check failed on the head; the PR author's own decision
                 whether an optional failure is real
-  e2e-unadmitted
-                the PR is approved, but the head's newest E2E run found no
-                reason to run E2E, so its required checks will never report:
-                the approval is on an older commit. The line names the label
-                command that admits the head; an unapproved PR's gate is a
-                wait for review instead
+  expected      the PR is approved and no check is running, but gating checks
+                never started on the head, so nothing will start them on its
+                own. Unapproved, or while any check runs, they are a wait
   comment, review
                 top-level feedback newer than the authenticated account's last
                 top-level comment or submitted review. Comments from CI and
@@ -229,27 +226,9 @@ query($id: ID!) {
 }
 """
 PASSED = {"SUCCESS", "NEUTRAL", "SKIPPED"}
-# The E2E workflow (factory-mono GHA-016) releases its required checks only for
-# a head with a reason to run E2E: a standing approval of that exact commit, or
-# one of ADMITTING_LABELS. Without one, PLAN_JOB of the head's newest E2E run
-# (titled E2E_RUN ...) runs its no-reason step and the required checks never report.
-# A reason that arrives later makes E2E Admit re-run that run, so only a PR still
-# without one stays unadmitted. Any approval satisfies GitHub's review gate, so a
-# push to an approved PR leaves E2E unadmitted with nothing else to say so.
-# The workflow renamed that step when e2e:run became ci:run, and a re-run keeps
-# the revision that planned the run: NO_REASON_STEPS maps each name of the step
-# to the labels its revision reads, the one the remedy names first. A label in
-# ADMITTING_LABELS admits the head whichever revision planned its run.
-NO_REASON_STEPS = {
-    "Found no reason to run E2E yet": ("ci:run", "e2e:run", "release-bump", "hotfix-bump"),
-    "Found no reason to run E2E": ("e2e:run", "release-bump", "hotfix-bump"),
-}
-E2E_RUN = "E2E #"
-ADMITTING_LABELS = set.intersection(*map(set, NO_REASON_STEPS.values()))
-PLAN_JOB = "plan"
 # Worst run wins per name, except a cancelled run loses to any other run: a
 # concurrency group cancels the duplicate push or pull_request run of a job.
-RANK = {"fail": 3, "pending": 2, "gate": 2, "pass": 1, "cancelled": 0}
+RANK = {"fail": 3, "pending": 2, "pass": 1, "cancelled": 0}
 MERGEABLE = {"CLEAN", "UNSTABLE", "HAS_HOOKS"}
 MAX_FAILED_POLLS = 10
 TRANSIENT = re.compile(
@@ -1108,40 +1087,9 @@ class Watcher(Watch):
             return set(checks)
         return required if landing == pr["baseRefName"] else required & set(checks)
 
-    def admitting_label(self, pr: Json) -> str | None:
-        """The label that admits the head, when its newest E2E run found no
-        reason to run E2E and the live PR still gives none. A finished job
-        never changes (a re-run is a new job), so each job's steps are read
-        once and kept."""
-        head = pr["headRefOid"]
-        labels = {label["name"] for label in pr["labels"]["nodes"]}
-        if labels & ADMITTING_LABELS or any(
-            r["state"] == "APPROVED" and (r["commit"] or {}).get("oid") == head
-            for r in pr["latestOpinionatedReviews"]["nodes"]
-        ):
-            return None
-        jobs = [
-            self.rest.get(f"repos/{self.repo}/actions/jobs/{n['id']}", fresh=False)[0]
-            for n in contexts(pr)["nodes"]
-            if n["__typename"] == "CheckRun" and n["name"] == PLAN_JOB and n["conclusion"] == "SUCCESS"
-        ]
-        runs = [j for j in jobs if j["workflow_name"].startswith(E2E_RUN)]
-        if not runs:
-            return None
-        newest = max(runs, key=lambda j: j["started_at"])
-        ran = {s["name"] for s in newest["steps"] if s["conclusion"] == "success"}
-        return next(
-            (
-                admitting[0]
-                for step, admitting in NO_REASON_STEPS.items()
-                if step in ran and labels.isdisjoint(admitting)
-            ),
-            None,
-        )
-
     def required_checks(self, base: str) -> set[str]:
         """Required check names per base, so a required check that has not
-        started counts as pending instead of passing by omission. Rulesets are
+        started counts as expected instead of passing by omission. Rulesets are
         readable with read access; classic protection needs admin and 404s or
         403s otherwise. Any other failure propagates so the next poll retries.
         Every process shares one cache per base and revalidates it by ETag: a
@@ -1273,18 +1221,6 @@ class Watcher(Watch):
                         f"check-failed {name} (gating) {entry['url']}",
                     )
                 )
-        pending = sorted(
-            n
-            for n in gating | set(checks)
-            if checks.get(n, {"bucket": "pending"})["bucket"] == "pending"
-        )
-        gated = sorted(n for n, c in checks.items() if c["bucket"] == "gate")
-        if pending:
-            waits.append(f"pending checks ({len(pending)}): {', '.join(pending[:5])}")
-        elif not stable:
-            waits.append("checks settling")
-        if pr["isDraft"]:
-            waits.append("draft")
         decision = pr["reviewDecision"]
         opinions = {r["state"] for r in pr["latestOpinionatedReviews"]["nodes"]}
         approved = decision == "APPROVED" or (
@@ -1292,18 +1228,24 @@ class Watcher(Watch):
             and "APPROVED" in opinions
             and "CHANGES_REQUESTED" not in opinions
         )
-        if gated and approved:
+        running = sorted(n for n, c in checks.items() if c["bucket"] == "pending")
+        expected = sorted(gating - set(checks))
+        if running:
+            waits.append(f"running checks ({len(running)}): {', '.join(running[:5])}")
+        elif not stable:
+            waits.append("checks settling")
+        if expected and approved and stable and not running:
             actions.append(
                 (
-                    f"e2e-unadmitted:{head}",
-                    f"e2e-unadmitted ({len(gated)} checks): the approval is on an older commit, so E2E "
-                    f"will not run on this head: gh pr edit {self.number} --repo {self.repo} --add-label {checks[gated[0]]['label']}",
+                    f"expected:{head}:{expected}",
+                    f"expected checks ({len(expected)}): gating, never started on this head, "
+                    f"and no check is running: {', '.join(expected[:5])}",
                 )
             )
-        elif gated:
-            waits.append(
-                f"E2E gate ({len(gated)} checks): runs once this head is approved or labelled {checks[gated[0]]['label']}"
-            )
+        elif expected:
+            waits.append(f"expected checks ({len(expected)}): gating, not started on this head: {', '.join(expected[:5])}")
+        if pr["isDraft"]:
+            waits.append("draft")
         if not approved:
             waits.append(
                 f"review: {(decision or 'no approval').lower().replace('_', ' ')}"
@@ -1343,8 +1285,6 @@ class Watcher(Watch):
             self.finish("CLOSED", pr["url"], 1)
         checks = collapse_checks(pr)
         gating = self.gating(pr, checks)
-        if label := self.admitting_label(pr):
-            checks |= {n: {"bucket": "gate", "url": "", "label": label} for n in gating - set(checks)}
         # What only the agent can judge: a watcher wakes once on each, and
         # --once lists them without letting them set its verdict.
         advisory = [

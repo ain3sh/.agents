@@ -116,7 +116,6 @@ class GitHub:
         self.notes: list[Any] = []
         self.resolved: dict[int, bool] = {}
         self.heads: dict[str, list[Any]] = {}
-        self.jobs: dict[int, Any] = {}
         self.edits: dict[str, list[Any]] = {}
 
     def body(self, url: str) -> Any:
@@ -135,8 +134,6 @@ class GitHub:
             return self.notes
         if url.startswith(f"{repo}/pulls?state=open&per_page=100&head=o:"):
             return self.heads.get(unquote(url.split("head=o:", 1)[1]), [])
-        if url.startswith(f"{repo}/actions/jobs/"):
-            return self.jobs[int(url.rsplit("/", 1)[1])]
         if url == RULES:
             return [
                 {"type": "deletion"},
@@ -479,7 +476,9 @@ class OnceVerdictTest(unittest.TestCase):
         github.comments = [qa]
         watcher = pr_watch.Watcher(REPO, NUMBER, 300, once=False)
         self.assertEqual(self.poll(github, watcher)[0], 1)
-        self.assertEqual(self.poll(github, watcher), (None, []))  # Checks still gate.
+        self.assertEqual(self.poll(github, watcher), (1, [
+            "expected checks (1): gating, never started on this head, and no check is running: test", f"ACTION {REPO}#{NUMBER} @ {HEAD}",
+        ]))  # Nothing will start the required check.
         github.checks = [check(n) for n in REQUIRED]
         self.assertEqual(self.poll(github, watcher), (None, []))  # Checks settling.
         self.assertEqual(self.poll(github, watcher), (1, [unanswered, f"ACTION {REPO}#{NUMBER} @ {HEAD}"]))
@@ -573,57 +572,26 @@ class OnceVerdictTest(unittest.TestCase):
                     found = {sha for sha, r in zip(heads, ratings, strict=True) if r >= pr_watch.RISK_FINDING}
                     self.assertEqual(complete.call_args.args, (REPO, NUMBER, HEAD, found))
 
-    def test_an_unadmitted_e2e_head_waits_for_review_or_names_the_label(self) -> None:
-        # The head's newest E2E plan job ran its no-reason step: the required
-        # checks never report. Approved with no reason left, that approval is
-        # on an older commit; an approval of the head is E2E Admit's re-run to wait for.
-        # The workflow renamed the step when e2e:run became ci:run. A run planned
-        # before that keeps the old name and reads only the old labels, so ci:run
-        # does not admit it and the remedy names e2e:run.
-        skipped = check("test${{ needs.units-admit.outputs.wait }}", "skipped")
-        review = "waiting: review: no approval"
-        pending = "waiting: pending checks (1): test"
-        revisions = (
-            ("Found no reason to run E2E yet", "ci:run", ("ci:run", "e2e:run", "release-bump", "hotfix-bump"), ()),
-            ("Found no reason to run E2E", "e2e:run", ("e2e:run", "release-bump", "hotfix-bump"), ("ci:run",)),
-        )
-        for revision, (step, remedy, admitting, ignored) in enumerate(revisions):
-            e2e, rerun, other = (
-                {**check("plan", conclusion), "id": check("plan")["id"] + 10 * revision + n}
-                for n, conclusion in enumerate(("success", "success", "neutral"))
-            )
-
-            def job(run: Any, workflow: str, no_reason: str, at: str = "2026-01-01T00:00:00Z") -> Any:
-                return {"id": run["id"], "workflow_name": workflow, "started_at": at,
-                        "steps": [{"name": "Admit the head", "conclusion": "success"},
-                                  {"name": step, "conclusion": no_reason}]}
-
-            unadmitted = job(e2e, "E2E #7 into dev: feat", "success")
-            released = job(rerun, "E2E #7 into dev: feat", "skipped", "2026-01-02T00:00:00Z")
-            tofu = job(other, "OpenTofu", "success")
-            waiting = f"waiting: E2E gate (1 checks): runs once this head is approved or labelled {remedy}"
-            label = ("e2e-unadmitted (1 checks): the approval is on an older commit, so E2E will not run "
-                     f"on this head: gh pr edit {NUMBER} --repo {REPO} --add-label {remedy}")
-            for name, approved, labels, plans, expected in (
-                ("unapproved", False, [], [unadmitted], (3, [waiting, review])),
-                ("approved on an older commit", True, [], [unadmitted], (1, [label])),
-                *((f"labelled {admits}", True, [admits], [unadmitted], (3, [pending])) for admits in admitting),
-                *((f"labelled {later}, which this revision ignores", True, [later], [unadmitted], (1, [label]))
-                  for later in ignored),
-                ("approved on this head", HEAD, [], [unadmitted], (3, [pending])),
-                ("newest run released", True, [], [unadmitted, released], (3, [pending])),
-                ("another workflow's plan", True, [], [tofu], (3, [pending])),
-            ):
-                with self.subTest(step=step, name=name):
-                    runs = {run["id"]: run for run in (e2e, rerun, other)}
-                    github = GitHub("CLEAN", approved=bool(approved), checks=[check("lint"), skipped, *(runs[j["id"]] for j in plans)])
-                    if approved == HEAD:
-                        github.reviews[0]["commit_id"] = HEAD
-                    github.pr["labels"] = [{"name": admits} for admits in labels]
-                    github.jobs = {j["id"]: j for j in plans}
-                    code, lines = expected
-                    verdict = "ACTION" if code == 1 else "WAIT"
-                    self.assertEqual(self.poll(github), (code, [*lines, f"{verdict} {REPO}#{NUMBER} @ {HEAD}"]))
+    def test_gating_checks_that_never_started_are_expected_not_pending(self) -> None:
+        # An approved push left every visible check green and a required check
+        # "Expected": no run of it exists, and none is running to start one.
+        expected = "expected checks (1): gating, never started on this head, and no check is running: test"
+        waiting = "waiting: expected checks (1): gating, not started on this head: test"
+        build = {**check("build"), "status": "in_progress", "conclusion": None}
+        for name, approved, checks, verdict in (
+            ("approved, nothing running", True, [check("lint")], (1, [expected, f"ACTION {REPO}#{NUMBER} @ {HEAD}"])),
+            ("unapproved", False, [check("lint")],
+             (3, [waiting, "waiting: review: no approval", f"WAIT {REPO}#{NUMBER} @ {HEAD}"])),
+            ("a check still running", True, [check("lint"), build],
+             (3, ["waiting: running checks (1): build", waiting, f"WAIT {REPO}#{NUMBER} @ {HEAD}"])),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(self.poll(GitHub("CLEAN", approved=approved, checks=checks)), verdict)
+        github = GitHub("CLEAN", checks=[check("lint")])
+        watcher = pr_watch.Watcher(REPO, NUMBER, 300, once=False)
+        self.assertEqual(self.poll(github, watcher), (None, []))  # Checks settling.
+        self.assertEqual(self.poll(github, watcher), (1, [expected, f"ACTION {REPO}#{NUMBER} @ {HEAD}"]))
+        self.assertEqual(self.poll(github, watcher), (None, []))  # Reported once per head.
 
     def test_pending_review_hides_replies_and_blocks_ready(self) -> None:
         url = f"https://github.com/{REPO}/pull/{NUMBER}"
@@ -937,8 +905,8 @@ class OnceVerdictTest(unittest.TestCase):
             [mock.call("api", "--include", "-H", f"If-None-Match: {etag}", RULES, unchanged=True)],
         ):
             self.gh.reset_mock()
-            self.assertEqual(self.poll(github), (3, [
-                "waiting: pending checks (1): test", f"WAIT {REPO}#{NUMBER} @ {HEAD}",
+            self.assertEqual(self.poll(github), (1, [
+                "expected checks (1): gating, never started on this head, and no check is running: test", f"ACTION {REPO}#{NUMBER} @ {HEAD}",
             ]))
             self.assertEqual([c for c in self.gh.call_args_list if c.args[-1] in (RULES, PROTECTION)], expected)
 
@@ -946,8 +914,8 @@ class OnceVerdictTest(unittest.TestCase):
         path = Path(pr_watch.STATE_DIR) / "required" / "o%2Fr%3Adev.json"
         path.parent.mkdir(parents=True)
         path.write_text("{not json")
-        self.assertEqual(self.poll(GitHub("CLEAN", checks=[check("lint")])), (3, [
-            "waiting: pending checks (1): test", f"WAIT {REPO}#{NUMBER} @ {HEAD}",
+        self.assertEqual(self.poll(GitHub("CLEAN", checks=[check("lint")])), (1, [
+            "expected checks (1): gating, never started on this head, and no check is running: test", f"ACTION {REPO}#{NUMBER} @ {HEAD}",
         ]))
         self.assertEqual(json.loads(path.read_text())[RULES]["names"], list(REQUIRED))
         self.assertIn(mock.call("api", "--include", RULES, unchanged=False), self.gh.call_args_list)
@@ -964,8 +932,8 @@ class OnceVerdictTest(unittest.TestCase):
 
     def test_forks_prs_that_pull_a_branch_into_their_own_copy_are_no_stack(self) -> None:
         for branches, expected in (
-            (("dev",), (3, [VERCEL_FAILED, "waiting: pending checks (1): test",
-                           f"WAIT {REPO}#{NUMBER} @ {HEAD}"])),
+            (("dev",), (1, ["expected checks (1): gating, never started on this head, and no check is running: test", VERCEL_FAILED,
+                           f"ACTION {REPO}#{NUMBER} @ {HEAD}"])),
             (STACK_28805, (0, [VERCEL_FAILED, f"READY {REPO}#{NUMBER} @ {HEAD}"])),
         ):
             with self.subTest(branches=branches):
@@ -980,9 +948,9 @@ class OnceVerdictTest(unittest.TestCase):
         self.assertEqual(self.poll(github), (0, [VERCEL_FAILED, f"READY {REPO}#{NUMBER} @ {HEAD}"]))
         self.assertTrue(any(c.args[-1].endswith("&page=2") for c in self.gh.call_args_list))
 
-    def test_a_pr_into_its_landing_branch_waits_for_unstarted_required_checks(self) -> None:
-        self.assertEqual(self.poll(pr_28805()), (3, [
-            VERCEL_FAILED, "waiting: pending checks (1): test", f"WAIT {REPO}#{NUMBER} @ {HEAD}",
+    def test_a_pr_into_its_landing_branch_gates_on_unstarted_required_checks(self) -> None:
+        self.assertEqual(self.poll(pr_28805()), (1, [
+            "expected checks (1): gating, never started on this head, and no check is running: test", VERCEL_FAILED, f"ACTION {REPO}#{NUMBER} @ {HEAD}",
         ]))
 
     def test_a_stack_that_loops_is_an_error(self) -> None:
