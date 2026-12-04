@@ -53,7 +53,8 @@ Stdout carries event lines, then one verdict line; progress goes to stderr.
                   far the base moved
   MERGED  exit 0
   PASSED  exit 0  a watched run completed with success, neutral or skipped
-  ACTION  exit 1  the event lines say what needs doing
+  ACTION  exit 1  the event lines say what happened; stderr names the babysit
+                  skill, whose Act table holds each line's move
   REVIEW_STOP exit 1  two distinct agent fix pushes drew new bot findings: a
                   thread a bot opened, or a risk assessment that rated the
                   pushed head's regression risk 4/5 or worse.
@@ -306,6 +307,12 @@ class GhError(Exception):
 
 def log(message: str) -> None:
     print(f"pr-watch: {message}", file=sys.stderr, flush=True)
+
+
+def moves() -> None:
+    """An ACTION's lines say what happened, not what to do about it, and an
+    agent handed only this command has never read the table that does."""
+    log("each line above has its move in the babysit skill's Act table: load babysit before acting on one")
 
 
 def fail(message: str) -> NoReturn:
@@ -824,6 +831,8 @@ class RunWatcher(Watch):
     def finish(self, verdict: str, detail: str, code: int) -> NoReturn:
         for _, line in self.events:
             print(line, flush=True)
+        if verdict == "ACTION":
+            moves()
         print(f"{verdict} {self.url} {detail}".rstrip(), flush=True)
         if not self.once:
             self.lock_path.unlink(missing_ok=True)
@@ -866,6 +875,8 @@ class Watcher(Watch):
         # saved before the lock goes; no other verdict writes them.
         if not self.once and verdict in ("ACTION", "REVIEW_STOP"):
             self.save()
+        if verdict == "ACTION":
+            moves()
         print(f"{verdict} {self.repo}#{self.number} {detail}".rstrip(), flush=True)
         # A lock file outlives only a watcher that died without a verdict, which
         # is what --check looks for.
