@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: "Load only when the user invokes /review-pr or explicitly asks for a PR review, deeper pass, or re-review, including asking whether an author's fixes hold up; never ambiently."
+description: "Load only when the user invokes /review-pr or explicitly asks for a PR review, deeper pass, or re-review; never ambiently."
 user-invocable: true
 ---
 
