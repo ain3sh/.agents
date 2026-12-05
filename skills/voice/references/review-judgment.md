@@ -11,7 +11,7 @@ An edit-and-approval gate always stands between you and publishing (in the revie
 1. **Goal achievement.** Do the changes match the stated claim? Name the gaps.
 2. **Architecture.** If the shape burdens future change, name the load-bearing assumption, the leak, or the fragile coupling.
 3. **Single-canon** (load **single-canon**). Dual-shape code, fallback adapters, parallel implementations, "compat" branches, coercions guarding old shapes. Cite the canonical path that should remain.
-4. **Craft and footguns.** Misleading names, abstractions at the wrong layer, APIs that invite misuse, "clever" code, swallowed errors, premature or missing genericity.
+4. **Craft and footguns.** Misleading names, abstractions at the wrong layer, APIs that invite misuse, "clever" code, swallowed errors, premature or missing genericity, and dead weight the change leaves (a symbol that lost its last caller, a parameter only tests pass). No runtime effect is not a reason to withhold it: it is copied like any other code.
 5. **Broader impact.** Name the scenario (see [craft](craft.md)), not the category.
 6. **Test coverage.** Opine on what the missing test would catch, not just that one is absent.
 
