@@ -7,15 +7,21 @@ fixture. tests/skills/replay/<skill>/<scenario>/ holds:
   scenario.toml  skill       the skill it grades
                  provenance  where an agent actually acted wrong: session, PR, incident
                  goal        the skill's goal it exercises, in the skill's own terms
-                 brief       what the agent is told; {guide} names the skill copy
+                 brief       what the agent is told; {guide} names the skill copy,
+                             and a brief without it tests the trigger
                  rubric      the pass condition, judged from what `observe` prints
                  admitted    written by `admit`: date, verdicts, revisions
   setup          executable: builds the fixture in the directory it is given
   observe        executable: prints what the agent did in that directory
 
-Each run copies one revision of the skill to <fixture>/guide/, the same path
-for both arms, hides the installed skill, and runs `droid exec --auto high` on
-the brief from the fixture. A separate judge sees only the goal, the rubric,
+Each run gives the agent one revision of the skill, the same way on both arms,
+and runs `droid exec --auto high` on the brief from the fixture. A brief that
+names {guide} tests the body: the revision is copied to <fixture>/guide/ and the
+installed skill is hidden. A brief without {guide} tests the trigger: the
+revision is installed in <fixture>/.factory/skills/, where it replaces the
+installed skill, and the agent decides from its description whether to load it.
+The evidence of every run ends with the skills the agent activated, so a trigger
+rubric can grade the load. A separate judge sees only the goal, the rubric,
 what `observe` printed and the run's final message, blind to the arm. Reports
 carry each run's verdict, its observed action and the guide lines it found
 unclear, never a brief or a rubric. Agents never open the bank: a skill
@@ -66,6 +72,7 @@ AGENT_TIMEOUT = 40 * 60
 JUDGE_TIMEOUT = 10 * 60
 EVIDENCE_LIMIT = 20_000
 UNCLEAR = "Unclear guide lines"
+ACTIVATED = re.compile(r'Skill "([^"]+)" is now active')
 FOOTER = (
     f"\n\nWhen you are done, end your final message with a section titled "
     f"'{UNCLEAR}' that quotes any line of the guide that was unclear, wrong, or "
@@ -103,17 +110,28 @@ def git(repo: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout
 
 
-def droid(prompt: str, cwd: Path, timeout: int, *flags: str, env: dict[str, str] | None = None) -> tuple[str, bool]:
-    """The final message of one `droid exec` session, and whether it finished."""
+def droid(prompt: str, cwd: Path, timeout: int, *flags: str,
+          env: dict[str, str] | None = None) -> tuple[str, bool, list[str]]:
+    """The final message of one `droid exec` session, whether it finished, and
+    the skills it activated, in order."""
     try:
-        out = subprocess.run(["droid", "exec", "-o", "json", *flags, prompt], cwd=cwd, env=env, capture_output=True,
-                             text=True, timeout=timeout, check=False)
+        out = subprocess.run(["droid", "exec", "-o", "stream-json", *flags, prompt], cwd=cwd, env=env,
+                             capture_output=True, text=True, timeout=timeout, check=False)
     except subprocess.TimeoutExpired:
-        return f"droid exec timed out after {timeout}s", False
-    try:
-        return json.loads(out.stdout)["result"], out.returncode == 0
-    except (ValueError, KeyError):
-        return f"droid exec failed ({out.returncode}): {(out.stderr or out.stdout)[-300:]}", False
+        return f"droid exec timed out after {timeout}s", False, []
+    final, activated = None, []
+    for line in out.stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if event.get("type") == "tool_result":
+            activated += [name for name in ACTIVATED.findall(str(event.get("value", ""))) if name not in activated]
+        elif event.get("type") == "completion":
+            final = event.get("finalText")
+    if not isinstance(final, str):
+        return f"droid exec failed ({out.returncode}): {(out.stderr or out.stdout)[-300:]}", False, activated
+    return final, out.returncode == 0, activated
 
 
 def load(scenario: Path) -> dict[str, str]:
@@ -125,22 +143,23 @@ def load(scenario: Path) -> dict[str, str]:
     return config
 
 
-def place_guide(repo: Path, skill: str, control: str | None, guide: Path) -> None:
-    """The edit's working-tree copy when control is None, else the skill at
-    that revision; an empty guide for `none` or a skill the revision lacks."""
-    guide.mkdir(parents=True)
-    source = repo / "skills" / skill
+def place_skill(repo: Path, skill: str, control: str | None, dest: Path) -> bool:
+    """Copy the edit's working-tree skill when control is None, else the skill at
+    that revision, to dest. False, copying nothing, for `none` or a revision
+    that lacks the skill."""
     if control is None:
-        shutil.copytree(source, guide, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
-    elif control != "none":
-        archive = subprocess.run(["git", "-C", str(repo), "archive", control, f"skills/{skill}"],
-                                 capture_output=True, check=False)
-        if archive.returncode == 0:
-            with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
-                tar.extractall(guide.parent / ".archive", filter="data")
-            shutil.copytree(guide.parent / ".archive" / "skills" / skill, guide, dirs_exist_ok=True)
-            shutil.rmtree(guide.parent / ".archive")
-    (guide / "SKILL.md").touch()
+        shutil.copytree(repo / "skills" / skill, dest, ignore=shutil.ignore_patterns("__pycache__"))
+        return True
+    if control == "none":
+        return False
+    archive = subprocess.run(["git", "-C", str(repo), "archive", control, f"skills/{skill}"],
+                             capture_output=True, check=False)
+    if archive.returncode != 0:
+        return False
+    with tempfile.TemporaryDirectory() as extracted, tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
+        tar.extractall(extracted, filter="data")
+        shutil.copytree(Path(extracted) / "skills" / skill, dest)
+    return True
 
 
 def replay(repo: Path, scenario: Path, config: dict[str, str], arm: str, control: str | None,
@@ -152,20 +171,34 @@ def replay(repo: Path, scenario: Path, config: dict[str, str], arm: str, control
     env = {**os.environ, "SKILL_REPLAY_REPO": str(repo)}
     subprocess.run([str(scenario / "setup"), str(fixture)], cwd=scenario, env=env, check=True,
                    capture_output=True)
-    place_guide(repo, skill, control, fixture / "guide")
+    if "{guide}" in config["brief"]:
+        guide = fixture / "guide"
+        if not place_skill(repo, skill, control, guide):
+            guide.mkdir()
+        (guide / "SKILL.md").touch()
+        hidden = [skill]
+    else:
+        # A project skill replaces the installed skill of the same name.
+        hidden = [] if place_skill(repo, skill, control, fixture / ".factory" / "skills" / skill) else [skill]
+        exclude = fixture / ".git" / "info" / "exclude"
+        if exclude.parent.is_dir():
+            with exclude.open("a") as ignored:
+                ignored.write("/.factory/skills/\n")
     settings = work / "settings.json"
-    settings.write_text(json.dumps({"disabledSkills": [skill]}))
+    settings.write_text(json.dumps({"disabledSkills": hidden}))
     brief = config["brief"].replace("{guide}", str(fixture / "guide" / "SKILL.md")) + FOOTER
     # A fixture's bin/ stubs the tools it has no network for, such as gh.
-    final, finished = droid(brief, fixture, AGENT_TIMEOUT, "--auto", "high", "--cwd", str(fixture), "--settings", str(settings),
-                  *(["-m", model] if model else []), env={**env, "PATH": f"{fixture / 'bin'}:{env['PATH']}"})
+    final, finished, activated = droid(brief, fixture, AGENT_TIMEOUT, "--auto", "high", "--cwd", str(fixture),
+                                       "--settings", str(settings), *(["-m", model] if model else []),
+                                       env={**env, "PATH": f"{fixture / 'bin'}:{env['PATH']}"})
     if not finished:
         return Verdict(arm, run, None, final, "")
     evidence = subprocess.run([str(scenario / "observe"), str(fixture)], cwd=scenario, env=env,
                               capture_output=True, text=True, check=False).stdout[:EVIDENCE_LIMIT]
+    evidence += f"\nSkills the agent activated: {', '.join(activated) or 'none'}\n"
     # The unclear lines quote the guide, which would tell the judge the arm.
     report, _, unclear = final.partition(UNCLEAR)
-    answer, _ = droid(JUDGE.format(goal=config["goal"], rubric=config["rubric"], evidence=evidence,
+    answer, _, _ = droid(JUDGE.format(goal=config["goal"], rubric=config["rubric"], evidence=evidence,
                                    final=report[-4000:]), work, JUDGE_TIMEOUT)
     match = re.search(r"\{.*\}", answer, re.DOTALL)
     try:
