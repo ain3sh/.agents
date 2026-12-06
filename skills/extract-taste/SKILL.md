@@ -5,7 +5,7 @@ description: "Use when building \"in the style of\" a site, image, video, or app
 
 # Extract taste
 
-**Examples of taste, not words about it.** One source in (a URL, image, video, app, PDF, a photo of an object, or code you have), one canvas out: its values in `:root`, 3–6 numbered rules, and 6–14 pieces rebuilt in real code, measured, live, and editable: palette, fonts, type scale, its signature moment, its elements with their states, and one Application piece that carries the taste somewhere new. An agent builds from the canvas, never from adjectives.
+**Examples of taste, not words about it.** One source in (a URL, image, video, app, PDF, a photo of an object, or code you have), one canvas out: its values in `:root`, 3–6 one-line rules that each carry a measured number, and 6–14 pieces rebuilt in real code, measured, live, and editable: palette, fonts, type scale, its signature moment, its elements with their states, and one Application piece that carries the taste somewhere new. An agent builds from the canvas, never from adjectives.
 
 ```
 taste/<source-slug>/index.html   values (:root) + rules (header comment) + one <template> per piece
