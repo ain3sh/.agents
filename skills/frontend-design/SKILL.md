@@ -5,7 +5,7 @@ description: "Use when building web UI and the visual direction is yours: distin
 
 This skill guides creation of distinctive, production-grade frontend interfaces that avoid generic "AI slop" aesthetics. Implement real working code with exceptional attention to aesthetic details and creative choices.
 
-**Use this skill when the visual direction is yours to set.** When the user is working inside an established design system, brand kit, or strict component library (shadcn defaults, Material UI, an internal system), defer to those constraints rather than inventing a new aesthetic; the "pick an extreme" guidance below will actively backfire.
+**Use this skill when the visual direction is yours to set.** When the user is working inside an established design system, brand kit, or strict component library (shadcn defaults, Material UI, an internal system), defer to those constraints rather than inventing a new aesthetic; the "pick an extreme" guidance below will actively backfire. When the user names a reference to match (a site, screenshot, poster), measure it with **extract-taste** instead of guessing its look.
 
 The user provides frontend requirements: a component, page, application, or interface to build. They may include context about the purpose, audience, or technical constraints.
 
