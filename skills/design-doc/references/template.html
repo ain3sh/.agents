@@ -40,11 +40,8 @@ code { font-family: var(--mono); font-size: max(0.84em, 11px); color: var(--soft
 .den { color: var(--meta); font-weight: 400; }
 
 /* ---------- motion: a page is a snapshot, so nothing on it moves except a diagram
-   tracing its mechanism (script at the end) and the flash that marks a link's target. */
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  h3:target { animation: none; }
-}
+   tracing its mechanism (script at the end). */
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
 /* ---------- top bar: logo + section nav with scroll-spy */
 header.top { position: sticky; top: 0; z-index: 20; background: rgba(0, 0, 0, 0.82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--border2); }
@@ -69,8 +66,6 @@ header.hero::before { content: ""; position: absolute; inset: 0; background-imag
 header.hero .wrap { position: relative; }
 .eyebrow, .lhead, .slabel { font: 400 12px var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--meta); display: flex; align-items: center; flex-wrap: wrap; margin: 0; }
 .sep { color: var(--border); margin: 0 12px; }
-/* An open decision, the one exceptional state a doc carries; static, because nothing runs while it is read. */
-.live { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 12px; flex: none; }
 h1 { color: var(--text); font-weight: 400; font-size: 72px; line-height: 1.0; letter-spacing: -0.035em; margin: 28px 0 24px; text-wrap: balance; }
 h1 .subtitle { display: block; font-size: 0.34em; line-height: 1.3; letter-spacing: -0.015em; color: var(--soft2); margin-top: 18px; }
 h1 code { font-size: 0.6em; color: inherit; background: none; border: 0; padding: 0; vertical-align: 0.08em; }
@@ -117,8 +112,6 @@ p.lead { font-size: 18px; color: var(--soft); }
 /* A note about the source itself (a discrepancy, a reading left as written): <p class="note src">. */
 .note.src { padding-left: 12px; border-left: 1px solid var(--border); color: var(--body); }
 .note.src::before { content: "Source note"; display: block; margin-bottom: 2px; font: 400 11px var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--soft2); }
-h3:target { animation: flash 2.4s ease-out; }
-@keyframes flash { 0% { color: var(--accent); } 100% { color: var(--text); } }
 ul.bullets { list-style: none; padding: 0; margin: 0 0 18px; max-width: 800px; }
 ul.bullets li { position: relative; padding-left: 18px; margin-bottom: 10px; }
 ul.bullets li::before { content: ""; position: absolute; left: 2px; top: 0.66em; width: 0.3em; height: 0.3em; border-radius: 50%; background: var(--meta); }
@@ -449,7 +442,6 @@ footer.doc code { background: none; border: 0; padding: 0; color: var(--soft2); 
   .lhead { flex-direction: column; align-items: flex-start; row-gap: 1px; }
   /* Not display:none: a removed .sep would merge its neighbouring text into one flex item. */
   .lhead .sep { font-size: 0; margin: 0; }
-  .lhead .live { position: absolute; margin-left: -16px; margin-top: 4px; }
   /* Three numbers stay one band; stacked they cost ~450px for three values. */
   .metrics.three .metric { padding: 16px 12px 14px; }
   .metrics.three .mval { font-size: clamp(20px, 6vw, 30px); margin: 10px 0 8px; }
@@ -598,8 +590,7 @@ Then strip the HTML to text and read all of it, including the collapsed sections
   <!-- Headline: the bottom line a stranger reads first. Bold sentence = the
        answer; the rest = the evidence and the cost. hnote = the caveat. -->
   <section class="headline" id="headline">
-    <!-- The dot marks an open decision; drop it once the doc is decided or is a report. -->
-    <div class="lhead"><span class="live"></span>Decision needed<span class="sep">·</span>TODO review by date</div>
+    <div class="lhead">Decision needed<span class="sep">·</span>TODO review by date</div>
     <p><strong>TODO one-sentence answer in plain words.</strong> TODO the evidence behind it, with verbatim numbers, and what it costs.</p>
     <p class="hnote">TODO the caveat a careful reader would raise first.</p>
   </section>

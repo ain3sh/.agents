@@ -11,8 +11,9 @@ use the existing custom properties and never invent intermediate greys.
   `--surface2`). Print switches to paper colours automatically, wraps wide
   tables to the page instead of clipping them, and keeps blocks (figures,
   `.bars`, `.metrics`, cards, table rows) whole and headings with their content.
-- **One accent, `#FF5A00`**, for an open decision's dot, section labels, the
-  primary bar, meter, or table row, a rival's letter, and the active nav dot.
+- **One accent, `#FF5A00`**, for section labels, the primary bar, meter, or
+  table row, a timeline's current entry, a rival's letter, and the active nav
+  dot.
   Fills are flat; comparison bars are hollow or grey. Ordinals (`ol.numbered`, `ol.steps`) only order things, so
   they stay `--meta`.
 - **Flat surfaces.** Depth comes from surface contrast, 1px borders, spacing,
@@ -23,8 +24,9 @@ use the existing custom properties and never invent intermediate greys.
 - **Every mark answers a reader's question**: where am I, what state is this,
   what matters most. Before keeping a dot, badge, ordinal, separator, hover
   effect, or animation, name its question; with none, cut it.
-  - Status marks an exceptional state (an open decision, a missed target),
-    never a normal one, and never animates: nothing runs while a page is read.
+  - Status is words or a verdict pill on a result (`Met`, `Missed`), never a
+    dot beside a label that already says it, and never animates: nothing runs
+    while a page is read.
   - An ordinal appears only where something cites it: `D3` in the decisions
     table, a rival's `A` keyed to its table row, a report's `§3`. Findings
     and section labels carry none.
@@ -149,7 +151,7 @@ Captures run with reduced motion, so motion needs its own check
 |---|---|---|
 | `header.top` + `nav a` | Sticky bar: logo, one link per section, scroll-spy dot; a scrolling strip on phones | Always; ~8 links max |
 | `header.hero` | Grid + halftone rotor backdrop | Once |
-| `.eyebrow`, `.lhead` (`.sep`, `.live`) | Mono metadata: `kind · area · date`; `.live` marks a decision still open | Hero eyebrow once; `.lhead` in blocks, with `.live` only while the decision is open |
+| `.eyebrow`, `.lhead` (`.sep`) | Mono metadata in words: `kind · area · date`, `Decision needed · review by date` | Hero eyebrow once; `.lhead` in blocks |
 | `h1` (+ `.subtitle`) | Title (+ literal subject) | Once |
 | `.lede` | The claim in ≤25 plain words | Once, under the title |
 | `.linkline` | Mono row of ticket/PR links | Once, optional |

@@ -93,7 +93,7 @@ lost. The only sanctioned growth is a figure; prose height still shrinks, and
 - [ ] No viewport is a single unbroken paragraph block.
 - [ ] `doc.pdf` paginates without clipped tables or split cards.
 - [ ] `scrollHeight` after the content passes ≤ before, unless a figure was added; `prose.js` passes.
-- [ ] Orange marks only the primary path, labels, and an open decision; controls stay grey; only diagrams move; no italics, shadows, glows, gradients, corner brackets, `//`, or ordinals nothing cites.
+- [ ] Orange marks only the primary path, labels, and the current timeline entry; controls stay grey; only diagrams move; no status dots; no italics, shadows, glows, gradients, corner brackets, `//`, or ordinals nothing cites.
 
 **Publish**
 - [ ] A gist draft is under ~1 MB and passed the truncation check; a conjure deploy was asked for and its URL loads (see [publishing](publishing.md)).

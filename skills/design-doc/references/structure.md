@@ -70,7 +70,7 @@ and never leave TODO markers.
 3. **`.headline`**: the bottom line. Bold sentence = the answer in plain words;
    then the evidence with verbatim numbers and what it costs; `.hnote` = the
    caveat a careful reader raises first. Status and the review-by date go in its
-   `.lhead`, with the `.live` dot only while the decision is open.
+   `.lhead`, in words.
    Then **Fig 1**, the mechanism moving: an **animate-process** `.iso` fragment
    or a show-me SVG with `data-motion` ([components](components.md#motion)).
 4. **Optional `.entries#updates`** on a living doc: newest first, `li.now`
