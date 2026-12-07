@@ -11,8 +11,7 @@ node $R/screenshot.js <abs.html> [out-dir] --sample   # hero + first instance of
 node $R/screenshot.js <abs.html> [out-dir] --print    # also doc.pdf (A4, print media)
 ```
 
-Captures run at 1360px, 2x, with reduced motion (reveals and typed text
-settled) and every `<details>` opened, so the collapsed log is checked too. The
+Captures run at 1360px, 2x, with reduced motion (diagram motion off) and every `<details>` opened, so the collapsed log is checked too. The
 scripts work on any HTML page and force `scroll-behavior: auto`, without which
 every segment would capture the top of the page.
 
@@ -73,6 +72,7 @@ lost. The only sanctioned growth is a figure; prose height still shrinks, and
 **Reader** (RFC and memo; in report mode, flag gaps to the source's author)
 - [ ] The lede passes the zero-context test: plain problem + fix, no internal jargon, no leading non-goal.
 - [ ] Context opens with the primer; every motivating ticket is described in the page.
+- [ ] No string says how the page was made or what its author was asked.
 
 **Structure**
 - [ ] Title, lede, and nav labels read in order as one spine; a conceptual title carries a literal `.subtitle`.
@@ -93,7 +93,7 @@ lost. The only sanctioned growth is a figure; prose height still shrinks, and
 - [ ] No viewport is a single unbroken paragraph block.
 - [ ] `doc.pdf` paginates without clipped tables or split cards.
 - [ ] `scrollHeight` after the content passes ≤ before, unless a figure was added; `prose.js` passes.
-- [ ] Orange marks only the primary path, labels, and live state; controls stay grey; no italics, shadows, or extra decoration.
+- [ ] Orange marks only the primary path, labels, and an open decision; controls stay grey; only diagrams move; no italics, shadows, glows, gradients, corner brackets, `//`, or ordinals nothing cites.
 
 **Publish**
 - [ ] A gist draft is under ~1 MB and passed the truncation check; a conjure deploy was asked for and its URL loads (see [publishing](publishing.md)).

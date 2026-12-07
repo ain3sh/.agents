@@ -11,18 +11,29 @@ use the existing custom properties and never invent intermediate greys.
   `--surface2`). Print switches to paper colours automatically, wraps wide
   tables to the page instead of clipping them, and keeps blocks (figures,
   `.bars`, `.metrics`, cards, table rows) whole and headings with their content.
-- **One accent, `#FF5A00`**, for the live dot, section labels, the primary bar
-  or table row, finding numbers, and the active nav dot. The accent gradient
-  (`--grad`) fills only the primary data bar or meter; comparison bars are
-  hollow or grey. Ordinals (`ol.numbered`, `ol.steps`) only order things, so
+- **One accent, `#FF5A00`**, for an open decision's dot, section labels, the
+  primary bar, meter, or table row, a rival's letter, and the active nav dot.
+  Fills are flat; comparison bars are hollow or grey. Ordinals (`ol.numbered`, `ol.steps`) only order things, so
   they stay `--meta`.
 - **Flat surfaces.** Depth comes from surface contrast, 1px borders, spacing,
-  and type. No shadows, glass, or glows; the only blur is the sticky top bar's
-  backdrop.
+  and type. No shadows, glass, glows, gradients, or corner brackets; the only
+  blur is the sticky top bar's backdrop.
 - **Brand texture, once.** The hero's faint grid and halftone rotor, and the
-  footer's small spinning rotor, are the decoration budget. Do not add more.
-- **Mono-led metadata.** Geist Mono for labels, eyebrows, axes, code, and the
-  lede; Geist for headings and prose. No italics (`em` renders upright).
+  footer's small rotor, all still, are the decoration budget. Do not add more.
+- **Every mark answers a reader's question**: where am I, what state is this,
+  what matters most. Before keeping a dot, badge, ordinal, separator, hover
+  effect, or animation, name its question; with none, cut it.
+  - Status marks an exceptional state (an open decision, a missed target),
+    never a normal one, and never animates: nothing runs while a page is read.
+  - An ordinal appears only where something cites it: `D3` in the decisions
+    table, a rival's `A` keyed to its table row, a report's `§3`. Findings
+    and section labels carry none.
+  - Separators are `·`. A `//` is code-comment costume.
+  - Hover changes colour on what is clickable and nothing else; nothing lifts,
+    scales, or slides.
+- **Mono for what is not prose.** Geist Mono for labels, metadata, axes,
+  numerics, and code; Geist for headings, the lede, and prose. No italics
+  (`em` renders upright).
 - **Geometry.** 4px radius everywhere; pills only for real status tags.
 
 If the repo defines a different canon, adapt the tokens to it rather than
@@ -34,8 +45,8 @@ inventing a theme because the artifact is standalone.
 |---|---|
 | `body` | Geist 400, 16.5px / 1.62, tracking −0.01em |
 | `h1` | Geist 400, 72px / 1.0, tracking −0.035em, white; `.subtitle` at 0.34em in `--soft2` |
-| `.lede` | Geist Mono 400, 15px / 1.6, `--soft2`, ≤680px |
-| `.slabel` | Geist Mono 12px uppercase, accent: `01 / Context` |
+| `.lede` | Geist 400, 19px / 1.55, `--soft2`, ≤680px |
+| `.slabel` | Geist Mono 12px uppercase, accent: `Context` (report mode keeps the source's own `03 / Heading`) |
 | `h2` | Geist 400, 40px, tracking −0.03em |
 | `h3` | Geist 400, 21px; inside a finding 22px |
 | `.mval` | Geist 400, 52px, white, tabular numbers, never wraps; `clamp(30px, 9vw, 40px)` at ≤900px |
@@ -106,8 +117,7 @@ Rules for the findings layer:
   cell labelled by its column head (`build-md.js` adds it to tables with 4+
   columns or a cell over 60 characters).
 - **Bar chart** (`figure.chart` with inline SVG): grey bars, the primary bar
-  filled with a per-chart `linearGradient` (unique `id` per chart), white value
-  label only on the primary. The template comment gives the y-scale formula.
+  `class="bar pri"` in flat accent, white value label only on the primary. The template comment gives the y-scale formula.
 - **Comparison bars** (`.bars`, `--cols` measures): controls hollow, `.bar-row.pri`
   filled. Use when several arms are compared on 1–3 measures.
 - Load **show-me** for the comparison design itself, including scale and
@@ -117,16 +127,11 @@ Rules for the findings layer:
 
 ## Motion
 
-Progressive enhancement only: `.rv` elements fade up when scrolled into view,
-meters and bars grow, the `.lede[data-typed]` types in, the live dot flickers.
-`prefers-reduced-motion` disables all of it and the bundled scripts capture with
-reduced motion, so captures always show settled content. With JS off, `body.nojs`
-keeps everything visible. A new revealed block needs only the `rv` class.
+Only a diagram moves, because only a mechanism happens in order; blocks,
+meters, chart lines, and the lede render settled. Diagram motion, from the
+template's last script, runs only while its figure is on screen and never under
+reduced motion or in print:
 
-Diagram motion, from the template's last script, runs only while its figure is
-on screen and never under reduced motion or in print:
-
-- `figure.chart .line.pri` draws itself in; chart `.dot`s fade in after it.
 - `figure[data-motion="walk"]`: a token travels every `[marker-end]` arrow in
   document order and lights it; give arrows the order the story happens in.
 - `figure[data-motion="playhead"]`: a line sweeps viewBox x from `data-x0` to
@@ -144,9 +149,9 @@ Captures run with reduced motion, so motion needs its own check
 |---|---|---|
 | `header.top` + `nav a` | Sticky bar: logo, one link per section, scroll-spy dot; a scrolling strip on phones | Always; ~8 links max |
 | `header.hero` | Grid + halftone rotor backdrop | Once |
-| `.eyebrow` (`.live`, `.sep`) | Mono kicker: `kind // area // date` | Hero, and `.lhead` in blocks |
+| `.eyebrow`, `.lhead` (`.sep`, `.live`) | Mono metadata: `kind · area · date`; `.live` marks a decision still open | Hero eyebrow once; `.lhead` in blocks, with `.live` only while the decision is open |
 | `h1` (+ `.subtitle`) | Title (+ literal subject) | Once |
-| `.lede[data-typed]` | The claim in ≤25 plain words | Once, under the title |
+| `.lede` | The claim in ≤25 plain words | Once, under the title |
 | `.linkline` | Mono row of ticket/PR links | Once, optional |
 | `.chat .chat-b[data-prompt]` | Copies a "read this page in Droid" prompt | Conjure-hosted pages only |
 | `.metrics > .metric` (`.three`) | Four (or three) proof numbers; `.three` stays one three-column band on phones, numbers scaled down | Hero, when four numbers carry the thesis; `.three` for a three-number band |

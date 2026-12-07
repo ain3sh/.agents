@@ -5,7 +5,7 @@ description: "Author a single-file HTML design doc, memo, or rendered report in 
 
 A design doc here is one self-contained, dark HTML page (Geist via Google Fonts, inline styles, a few lines of vanilla JS) that reads like the Factory product: the bottom line first, claims linked to their evidence, and the full record one click away instead of in the reader's scroll. The look exists to get the page read; the structure exists to make the argument legible.
 
-Shape: sticky top bar with scroll-spy nav → hero (eyebrow, title, typed lede, metrics) → **headline** (the answer + its caveat) → **Fig 1**, the mechanism moving → **findings** (claim cards that link to evidence) → the argument's sections → a collapsed **full record** → provenance footer. Prints to A4 on paper colours. Load **show-me** for any visual explanation and **animate-process** for an interactive mechanism figure; this skill owns the argument, scaffold, verification, and publishing.
+Shape: sticky top bar with scroll-spy nav → hero (eyebrow, title, lede, metrics) → **headline** (the answer + its caveat) → **Fig 1**, the mechanism moving → **findings** (claim cards that link to evidence) → the argument's sections → a collapsed **full record** → provenance footer. Prints to A4 on paper colours. Load **show-me** for any visual explanation and **animate-process** for an interactive mechanism figure; this skill owns the argument, scaffold, verification, and publishing.
 
 ## Act
 
@@ -43,11 +43,12 @@ Before styling, look for repo canon: `rg --files -g 'DESIGN.md' -g '*brand*'`. I
 4. **Voice before polish.** Load **voice** for every sentence you write (lede, headline, findings, captions, card headings). One inflated claim loses the most careful reader.
 5. **Never cite an unverified constant, path, or signature.** `rg` it first; when the PR text disagrees with the code, the code wins and you flag the gap.
 6. **Never write a second stylesheet or start from scratch.** `build-md.js` reads the template's styles at build time and `cards.html` mirrors its tokens; a fork drifts on the next template fix.
-7. **Orange marks only what is primary or live**: the live dot, section labels, the primary bar or row, the active nav item. Never headlines, large metric values, logos, or a whole card; if everything is orange, nothing is primary.
-8. **One finding is the honest limit** (`.finding.limit`, `.panel.limit`, `.callout.limit`). A wall of wins reads as marketing and costs you the other cards.
-9. **Never ship without a full sweep.** The hero viewport hides failures in charts, tables, and the collapsed log; `screenshot.js` opens every `<details>` for that reason.
-10. **Never publish unasked**, and never move a draft from secret gist to conjure (org-visible) without the user's go-ahead.
-11. **Never build a fixed-width component:** everything but prose reflows with the space it gets (auto-fit grids, container queries, `clamp()`), from a phone to an ultrawide, or the page sits in one corner of a wide screen.
+7. **Orange marks only what is primary or open**: an open decision's dot, section labels, the primary bar or row, the active nav item. Never headlines, large metric values, logos, or a whole card; if everything is orange, nothing is primary.
+8. **Every mark answers a reader's question, or it goes.** A page is a snapshot: nothing on it types, fades in, spins, pulses, or lifts, and only a diagram tracing its mechanism moves. No status mark on a normal state, no ordinal nothing cites, no `//`, glow, gradient, or corner bracket. A flourish that only shows it could be built reads as generated, and the careful reader stops trusting the rest ([components](references/components.md#visual-system)).
+9. **One finding is the honest limit** (`.finding.limit`, `.panel.limit`, `.callout.limit`). A wall of wins reads as marketing and costs you the other cards.
+10. **Never ship without a full sweep.** The hero viewport hides failures in charts, tables, and the collapsed log; `screenshot.js` opens every `<details>` for that reason.
+11. **Never publish unasked**, and never move a draft from secret gist to conjure (org-visible) without the user's go-ahead.
+12. **Never build a fixed-width component:** everything but prose reflows with the space it gets (auto-fit grids, container queries, `clamp()`), from a phone to an ultrawide, or the page sits in one corner of a wide screen.
 
 ## Failure map
 
@@ -55,12 +56,12 @@ Before styling, look for repo canon: `rg --files -g 'DESIGN.md' -g '*brand*'`. I
 |---|---|
 | `playwright not found` / `marked not found` | `npm i -g playwright marked && playwright install chromium` (scripts fall back to `npm root -g`) |
 | Every scroll segment shows the page top | Smooth scroll froze capture; scripts inject `CAPTURE_CSS`, so check you ran the bundled `screenshot.js` |
-| Blocks missing from your own capture | `.rv` blocks wait to scroll into view; capture with `reducedMotion: 'reduce'` as the bundled scripts do, or check the console for a script error |
 | `dd` drops under its `dt` in a decision card | Restore `.decision dd { grid-column: 2 }` |
 | Nav link highlights the wrong section | Each `nav a[href]` must match a section `id`; `--front` sections need `id` and `data-nav` |
 | Reviewer says "hard to read, context implicit" | Apply the zero-context rules: [structure](references/structure.md#zero-context-rules) |
 | Reviewer says "outline the key callouts" / "make it punchier" | Restructure into headline + findings, not shorter sentences: [components](references/components.md#progressive-disclosure) |
 | "Too much text", "where are the animations", reads like a paper | `prose.js`; decisions → one table, rivals → row cards, primer → terms table, corrections replace sentences; commission Fig 1: [structure](references/structure.md#prose-budget) |
+| Reviewer says it "looks AI-generated" or reads as slop | Cut every mark that fails the reader-question test, and every sentence about how the page was made: [components](references/components.md#visual-system), [structure](references/structure.md#zero-context-rules) |
 | Reviewer asks why bugs or PR history are in the doc | Cut the narration, keep decision evidence as mechanism + counterfactual, compare rivals in Alternatives: [structure](references/structure.md#the-final-design-not-the-prs-history) |
 | Reviewer asks "why not X?" | Add X to Alternatives as its strongest version, with the goal it loses on and the number or structural cost behind it: [structure](references/structure.md#fill-the-template-top-down) step 8 |
 | "Unclear what happens to the old system" | Add the disposition table: [structure](references/structure.md#disposition-table) |
