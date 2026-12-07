@@ -59,9 +59,8 @@ and never leave TODO markers.
 1. **`<title>` and top-bar nav**: one `<a href="#id">` per section, short
    labels (one or two words). Keep it to about eight links; merge sections
    rather than crowding the bar.
-2. **Hero**: eyebrow (`.live` dot, then `kind // area // updated date`), `h1`,
-   `.lede` (the claim for a zero-context reader; `data-typed` types it in, delete
-   the attribute for a static line), `.linkline` (only links that earn the slot:
+2. **Hero**: eyebrow (`kind · area · updated date`), `h1`, `.lede` (the claim
+   for a zero-context reader), `.linkline` (only links that earn the slot:
    tracker ticket, PRs). A conceptual title ("Where judgment sits") wins the
    argument but fails search and Slack recall: keep it and add
    `<span class="subtitle">` with the literal subject, then make sure the lede
@@ -71,7 +70,7 @@ and never leave TODO markers.
 3. **`.headline`**: the bottom line. Bold sentence = the answer in plain words;
    then the evidence with verbatim numbers and what it costs; `.hnote` = the
    caveat a careful reader raises first. Status and the review-by date go in its
-   `.lhead`.
+   `.lhead`, in words.
    Then **Fig 1**, the mechanism moving: an **animate-process** `.iso` fragment
    or a show-me SVG with `data-motion` ([components](components.md#motion)).
 4. **Optional `.entries#updates`** on a living doc: newest first, `li.now`
@@ -146,6 +145,11 @@ order."
   load-bearing primitives, and the terms the doc leans on ("monotonic",
   "idempotent") as they apply here. Goals must read cleanly using only words the
   primer introduced.
+- **Write to the reader's task, never your brief.** No string says how the page
+  was made or what its author was asked: tooling, "verified live", "no mocks",
+  "per the request", the brief's own phrases turned into headings. Name things
+  as the reader knows them, not by a field or enum, unless the doc is about
+  that field.
 - **Spell out every motivating ticket in the page.** A bare tracker link is not
   context; the reader must never open Linear to follow the argument.
 - **Order is how a stranger builds context**: problem → primer → mechanism of
@@ -221,8 +225,6 @@ re-publishing, or the page says everything twice:
   common duplication.
 - **The section that first made the point.** A closing ask that restates the
   headline should read as follow-through, not first mention.
-- **Staggered `nth-child` animation delays** (`.findings .rv:nth-child(n)`): a
-  new child otherwise animates out of sequence.
 - **Nav links**: a new or renamed section needs its `nav a` and `id`.
 - **Old vocabulary after a rename.** `rg` the whole page for the old word; it
   hides in YAML samples, table rows, callouts, and open questions.

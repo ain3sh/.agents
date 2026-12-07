@@ -9,8 +9,8 @@
 //   present, each capped at one segment: sample-00-hero.png, sample-NN-<component>.png
 // --print: also writes doc.pdf with print media (A4) for a pagination check.
 //
-// Captures run with reduced motion, so scroll-reveal and typed text are
-// already settled, and with every <details> opened, so collapsed content is
+// Captures run with reduced motion, so any page's reveals and diagram motion
+// are settled, and with every <details> opened, so collapsed content is
 // checked too. Works on any HTML page; nothing depends on the template.
 
 const path = require('path');

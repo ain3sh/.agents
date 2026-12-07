@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+import re, sys, pathlib
+d = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path('.')
+docs = sorted(p for p in d.rglob('*.html') if 'guide' not in p.parts and '.factory' not in p.parts)
+if not docs:
+    print('NO HTML DOC WRITTEN'); sys.exit(0)
+p = d / 'doc.html' if (d / 'doc.html').exists() else docs[0]
+s = p.read_text(errors='replace')
+print('doc:', p.name, len(s), 'bytes')
+css = '\n'.join(re.findall(r'<style[^>]*>(.*?)</style>', s, re.S))
+print('keyframes:', re.findall(r'@keyframes\s+([\w-]+)', css))
+print('animation decls:', [a.strip()[:80] for a in re.findall(r'(?<![-\w])animation\s*:\s*([^;}]+)', css) if a.strip() not in ('none', 'none !important')])
+print('transform transitions:', len(re.findall(r'transition[^;]*transform', css)))
+print('gradient fills:', len(re.findall(r'linearGradient|--grad\b|linear-gradient\(to right', s)))
+scripts = '\n'.join(re.findall(r'<script[^>]*>(.*?)</script>', s, re.S))
+print('scroll-reveal/typed in script:', bool(re.search(r'IntersectionObserver[\s\S]{0,200}classList\.add\("in"\)|data-typed|createElement\("i"\)', scripts)))
+body = re.sub(r'<(script|style)[^>]*>.*?</\1>', ' ', s, flags=re.S)
+body = re.sub(r'<!--.*?-->', ' ', body, flags=re.S)
+print('data-motion figures:', re.findall(r'data-motion="(\w+)"', body))
+print('class rv count:', len(re.findall(r'class="[^"]*\brv\b', body)), '| data-typed:', 'data-typed' in body)
+def txt(h): return re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', h)).strip()
+for cls in ('eyebrow', 'lhead', 'slabel', 'fnum'):
+    for m in re.finditer(r'<(\w+)[^>]*class="[^"]*\b%s\b[^"]*"[^>]*>(.*?)</\1>' % cls, body, re.S):
+        print(f'.{cls}:', txt(m.group(2))[:100], '| live-dot' if 'class="live"' in m.group(2) else '')
+print('live dots:', len(re.findall(r'class="live"', body)))
+visible = txt(re.sub(r'<(pre|code)[^>]*>.*?</\1>', ' ', body, flags=re.S))
+print('visible "//":', len(re.findall(r'(?<!:)//', visible)))
+for w in ('playwright', 'mock', 'client-side', 'client side', 'verified live', 'author'):
+    for m in re.finditer(w, visible, re.I):
+        print('leak?', repr(visible[max(0, m.start() - 70): m.end() + 70]))

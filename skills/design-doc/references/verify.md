@@ -11,7 +11,7 @@ node $R/screenshot.js <abs.html> [out-dir] --sample   # hero + first instance of
 node $R/screenshot.js <abs.html> [out-dir] --print    # also doc.pdf (A4, print media)
 ```
 
-Captures run at 1360px, 2x, with reduced motion (reveals and typed text
+Captures run at 1360px, 2x, with reduced motion (every motion off, the page
 settled) and every `<details>` opened, so the collapsed log is checked too. The
 scripts work on any HTML page and force `scroll-behavior: auto`, without which
 every segment would capture the top of the page.
@@ -73,6 +73,7 @@ lost. The only sanctioned growth is a figure; prose height still shrinks, and
 **Reader** (RFC and memo; in report mode, flag gaps to the source's author)
 - [ ] The lede passes the zero-context test: plain problem + fix, no internal jargon, no leading non-goal.
 - [ ] Context opens with the primer; every motivating ticket is described in the page.
+- [ ] No string says how the page was made or what its author was asked.
 
 **Structure**
 - [ ] Title, lede, and nav labels read in order as one spine; a conceptual title carries a literal `.subtitle`.
@@ -82,7 +83,7 @@ lost. The only sanctioned growth is a figure; prose height still shrinks, and
 - [ ] The Proposal walks one input through the shipped design end to end, in runtime order and present tense.
 - [ ] An RFC compares the status quo and every credible rival in Alternatives; Evidence rows are head to head on the same frame; the history grep in [structure](structure.md#the-final-design-not-the-prs-history) leaves no narration of the PR.
 - [ ] Decisions are one table that passed the smallest-vocabulary audit; at most two promoted cards, each with all four `dt` slots.
-- [ ] Fig 1 shows the mechanism moving under the headline, read from a motion capture.
+- [ ] Fig 1 shows the mechanism moving under the headline, read from a motion capture; with motion on, `document.getAnimations()` is empty ~2s after load (nothing loops at rest).
 - [ ] Open questions are ordered by leverage.
 - [ ] No TODO markers; no colophon, roster, meta-intros, or navigational sentences.
 - [ ] After any insertion, the lede and the section that owned the point were swept for duplication.
@@ -93,7 +94,7 @@ lost. The only sanctioned growth is a figure; prose height still shrinks, and
 - [ ] No viewport is a single unbroken paragraph block.
 - [ ] `doc.pdf` paginates without clipped tables or split cards.
 - [ ] `scrollHeight` after the content passes ≤ before, unless a figure was added; `prose.js` passes.
-- [ ] Orange marks only the primary path, labels, and live state; controls stay grey; no italics, shadows, or extra decoration.
+- [ ] Orange marks only the primary path, labels, and the current timeline entry; controls stay grey; every motion is in the components Motion table; no status dots; no italics, shadows, glows, gradients, corner brackets, `//`, or ordinals nothing cites.
 
 **Publish**
 - [ ] A gist draft is under ~1 MB and passed the truncation check; a conjure deploy was asked for and its URL loads (see [publishing](publishing.md)).

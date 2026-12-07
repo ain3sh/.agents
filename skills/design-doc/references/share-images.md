@@ -23,7 +23,7 @@ node ~/.agents/skills/design-doc/references/thumbnail.js <abs.html> [out.png] [r
 Works on any page: the hero is `--hero`, else the first `<header>` holding an
 `<h1>`, else the first `<h1>`'s parent. The crop ends at `.metrics`,
 `.linkline`, or `.lede`, whichever the hero has first. It renders at a 1440px
-viewport with reduced motion (the typed lede is complete), makes every `<nav>`
+viewport with reduced motion, makes every `<nav>`
 and every fixed or sticky element invisible (layout kept, so a grid sidebar
 does not reflow the hero), hides everything after the anchor so nothing bleeds
 into the bottom edge, and centres on the wider of hero and anchor.
@@ -49,7 +49,7 @@ output.
 
 1. **Headline numbers** (`card-headline`): one column per goal: the goal as a
    reader says it, one big white number, its denominator, a meter (`.col.pri`
-   gets the accent gradient, others grey), and three breakdown rows including
+   gets the accent fill, others grey), and three breakdown rows including
    the closest call.
 2. **What ships** (`card-ships`): one row per change: id, what it does, its
    measured effect, destination PR, plus a dashed note for the measured option

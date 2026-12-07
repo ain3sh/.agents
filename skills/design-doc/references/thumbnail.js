@@ -14,8 +14,8 @@
 // The crop rules exist because naive captures look wrong:
 //   - a sticky top bar or contents nav renders as a stray strip or column, so
 //     every <nav> and every fixed/sticky element is made invisible (layout kept)
-//   - typed or scroll-revealed text would be caught half-drawn, so the page
-//     renders with reduced motion
+//   - animated text or reveals on an arbitrary page would be caught
+//     half-drawn, so the page renders with reduced motion
 //   - whatever follows the anchor (panels, preamble, demo card) bleeds a
 //     sliver of accent colour into the bottom edge, so it is hidden
 //   - the header is often narrower than the stat band, so the crop centres

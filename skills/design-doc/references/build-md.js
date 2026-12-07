@@ -3,7 +3,7 @@
 //
 // Usage:
 //   node build-md.js <source.md> <out.html>
-//     [--eyebrow="AC-123 · Retrospective · 2026-01-01"]   " · " becomes the // separators
+//     [--eyebrow="AC-123 · Retrospective · 2026-01-01"]   " · " splits it into .sep-separated parts
 //     [--title="<claim>"]         the h1; the source # Title becomes its .subtitle and stays the <title>
 //     [--hero=<fragment.html>]    lede / linkline / chat / metrics, placed after the title
 //     [--front=<fragment.html>]   curated layer (headline, findings, story) as <section data-nav="Label">;
@@ -251,7 +251,7 @@ const nav = front
 if (front && frontNav.length === 0) console.warn('warning: --front has no <section id=".." data-nav=".."> elements; the nav lists only "Full report"');
 
 const eyebrow = options.eyebrow
-  ? `    <p class="eyebrow">${options.eyebrow.split(' · ').map(escapeHtml).join('<span class="sep">//</span>')}</p>\n`
+  ? `    <p class="eyebrow">${options.eyebrow.split(' · ').map(escapeHtml).join('<span class="sep">·</span>')}</p>\n`
   : '';
 const footer =
   readFragment(options.footer) ||
