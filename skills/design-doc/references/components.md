@@ -13,9 +13,8 @@ use the existing custom properties and never invent intermediate greys.
   `.bars`, `.metrics`, cards, table rows) whole and headings with their content.
 - **One accent, `#FF5A00`**, for section labels, the primary bar, meter, or
   table row, a timeline's current entry, a rival's letter, and the active nav
-  dot.
-  Fills are flat; comparison bars are hollow or grey. Ordinals (`ol.numbered`, `ol.steps`) only order things, so
-  they stay `--meta`.
+  dot. Fills are flat; comparison bars are hollow or grey. Ordinals
+  (`ol.numbered`, `ol.steps`) only order things, so they stay `--meta`.
 - **Flat surfaces.** Depth comes from surface contrast, 1px borders, spacing,
   and type. No shadows, glass, glows, gradients, or corner brackets; the only
   blur is the sticky top bar's backdrop.
@@ -119,7 +118,8 @@ Rules for the findings layer:
   cell labelled by its column head (`build-md.js` adds it to tables with 4+
   columns or a cell over 60 characters).
 - **Bar chart** (`figure.chart` with inline SVG): grey bars, the primary bar
-  `class="bar pri"` in flat accent, white value label only on the primary. The template comment gives the y-scale formula.
+  `class="bar pri"` in flat accent, white value label only on the primary. The
+  template comment gives the y-scale formula.
 - **Comparison bars** (`.bars`, `--cols` measures): controls hollow, `.bar-row.pri`
   filled. Use when several arms are compared on 1–3 measures.
 - Load **show-me** for the comparison design itself, including scale and
@@ -140,10 +140,7 @@ settled page.
 | Link feedback | Confirms where a click goes or landed | Finding arrow nudges on hover (pointer devices only); a jumped-to `h3` flashes accent once |
 | Diagram motion | Explains the mechanism in the order it runs | Below; runs only while its figure is on screen |
 
-Never: text that types itself (it delays the claim), blocks hidden until
-scrolled to (find-in-page and fast scrolls land on blanks), pulses or loops at
-rest, or motion on numbers and tables a reader is reading. The scroll-in body
-stays settled.
+Diagram motion, from the template's last script:
 
 - `figure[data-motion="walk"]`: a token travels every `[marker-end]` arrow in
   document order and lights it; give arrows the order the story happens in.
@@ -152,6 +149,10 @@ stays settled.
   `data-pulse="label"` ring as it passes. An optional `.mo-read` shows the
   clock (`data-clock="x,secondsOfDay,pxPerSecond"`) and the label of the
   `data-spans='[[x0,x1,"label"]]'` entry under it, else `data-rest`.
+
+Never: text that types itself (it delays the claim), blocks hidden until
+scrolled to (find-in-page and fast scrolls land on blanks), pulses or loops at
+rest, or motion on numbers and tables a reader is reading.
 
 Captures run with reduced motion, so motion needs its own check
 ([verify](verify.md#which-sweep)).

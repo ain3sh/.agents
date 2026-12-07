@@ -39,11 +39,8 @@ code { font-family: var(--mono); font-size: max(0.84em, 11px); color: var(--soft
 .dim { color: var(--meta); }
 .den { color: var(--meta); font-weight: 400; }
 
-/* ---------- motion: every move has a job, and reduced motion drops all of it.
-   The hero enters once on load (around 1.2s, the length DESIGN.md gives entrances on
-   selling surfaces), its meters fill to their share, links answer the pointer, a jump
-   flashes its target, the rotor spins when pressed, and diagrams trace their mechanism
-   (script at the end). Nothing loops at rest, types itself, or waits for a scroll. */
+/* ---------- motion: each move has a job (components.md, Motion); reduced motion drops all of it.
+   Nothing loops at rest, types itself, or waits for a scroll. */
 @keyframes enter { from { opacity: 0; transform: translateY(12px); } }
 @keyframes fill { from { transform: scaleX(0); } }
 @keyframes flash { from { color: var(--accent); } }

@@ -59,8 +59,8 @@ and never leave TODO markers.
 1. **`<title>` and top-bar nav**: one `<a href="#id">` per section, short
    labels (one or two words). Keep it to about eight links; merge sections
    rather than crowding the bar.
-2. **Hero**: eyebrow (`kind · area · updated date`), `h1`,
-   `.lede` (the claim for a zero-context reader), `.linkline` (only links that earn the slot:
+2. **Hero**: eyebrow (`kind · area · updated date`), `h1`, `.lede` (the claim
+   for a zero-context reader), `.linkline` (only links that earn the slot:
    tracker ticket, PRs). A conceptual title ("Where judgment sits") wins the
    argument but fails search and Slack recall: keep it and add
    `<span class="subtitle">` with the literal subject, then make sure the lede

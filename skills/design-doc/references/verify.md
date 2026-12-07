@@ -11,7 +11,8 @@ node $R/screenshot.js <abs.html> [out-dir] --sample   # hero + first instance of
 node $R/screenshot.js <abs.html> [out-dir] --print    # also doc.pdf (A4, print media)
 ```
 
-Captures run at 1360px, 2x, with reduced motion (diagram motion off) and every `<details>` opened, so the collapsed log is checked too. The
+Captures run at 1360px, 2x, with reduced motion (every motion off, the page
+settled) and every `<details>` opened, so the collapsed log is checked too. The
 scripts work on any HTML page and force `scroll-behavior: auto`, without which
 every segment would capture the top of the page.
 
