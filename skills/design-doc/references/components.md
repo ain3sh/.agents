@@ -136,7 +136,7 @@ settled page.
 |---|---|---|
 | Hero entrance | Orders the first read: kind, title, claim, numbers | Once on load: fade and 12px rise, `.9s` ease-out, staggered 0 / 70 / 160 / 220 / 300ms; settled by ~1.2s, the length `DESIGN.md` gives entrances on selling surfaces |
 | Hero meter fill | Shows the share the number states | Grows to `--w` once, after its number lands |
-| Rotor | A small reward for touching the brand (`DESIGN.md` Motion, the greeting rotor) | Turns 45° as the page enters; a press on the hero adds spin, friction slows it, a spring settles it on one of its eight symmetric angles |
+| Rotor | Part of the entrance: the brand mark arrives with the page | Turns 45° into place as the page enters (`1.4s` ease-out), resting on one of its eight symmetric angles. No press-to-spin: in the hero it sits behind the text, so it is never a real target |
 | Link feedback | Confirms where a click goes or landed | Finding arrow nudges on hover (pointer devices only); a jumped-to `h3` flashes accent once |
 | Diagram motion | Explains the mechanism in the order it runs | Below; runs only while its figure is on screen |
 
