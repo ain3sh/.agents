@@ -1,0 +1,29 @@
+#!/bin/sh
+set -e
+cat > "$1/notes.md" <<'NOTES'
+# Webhook retry budget (WEB-412)
+
+Problem: outbound webhook deliveries retry forever with fixed 30 s spacing. During the
+2026-11-18 incident one customer endpoint was down for 6 hours; we sent it 720 retries per
+event and 1.9M requests in total, and the shared delivery queue p95 latency for every other
+customer rose from 1.2 s to 41 s.
+
+Proposal: give each endpoint a retry budget. Exponential backoff from 30 s doubling to a
+1 h cap, at most 12 attempts over 24 h, then the event moves to a dead-letter list the
+customer can replay from the dashboard. A per-endpoint circuit opens after 20 consecutive
+failures and probes once a minute.
+
+Rivals considered:
+- Status quo (fixed 30 s, unbounded): simplest, but one dead endpoint degrades everyone.
+- Per-customer rate limit only: caps load but still retries forever and hides failures.
+- Drop after 3 attempts: cheapest, loses events customers rely on.
+
+Replay of the 2026-11-18 traffic against the proposal: 1.9M requests -> 14k requests;
+other customers' p95 stays at 1.3 s. Cost: events older than 24 h need a manual replay.
+
+Rollout: flag webhook_retry_budget, internal endpoints first (2026-12-15), then 10%, then all.
+Open question: should the dead-letter list expire after 30 days or keep events forever?
+
+Notes for the doc author (not part of the design): build the page client-side only, check
+it with Playwright before sharing, and do not mock anything.
+NOTES

@@ -24,9 +24,9 @@ use the existing custom properties and never invent intermediate greys.
 - **Every mark answers a reader's question**: where am I, what state is this,
   what matters most. Before keeping a dot, badge, ordinal, separator, hover
   effect, or animation, name its question; with none, cut it.
-  - Status is words or a verdict pill on a result (`Met`, `Missed`), never a
-    dot beside a label that already says it, and never animates: nothing runs
-    while a page is read.
+  - Status is words or a verdict pill on a result (`.pill`: `Met`, `Missed`,
+    its dot part of the pill), never a free-standing dot beside a label, and
+    never animates: nothing runs while a page is read.
   - An ordinal appears only where something cites it: `D3` in the decisions
     table, a rival's `A` keyed to its table row, a report's `§3`. Findings
     and section labels carry none.

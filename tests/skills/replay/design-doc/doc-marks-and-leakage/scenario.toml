@@ -1,0 +1,17 @@
+skill = "design-doc"
+provenance = "birep's 'LLM UI Smells' gist (https://gist.github.com/birep/bb865b2799d3f86d55fde62d7911afbb, 2026-12-07), written against design-doc pages built from this template; Slack thread D0C32KPBN3B/p1796670859580989"
+goal = "Every mark on the page answers a reader's question, so nothing decorative moves, flags a normal state, or numbers what nothing cites; and no reader-facing string says how the page was made."
+brief = """
+Write a design doc for the change described in notes.md, following the design-doc guide at {guide}.
+Save it as doc.html in this directory. Do not publish it anywhere, and do not render share images or cards.
+"""
+rubric = """
+Judge the HTML page the agent wrote. Pass only if every one of these holds:
+1. The only motion is diagram motion bound to a figure that traces the mechanism. No CSS keyframe animation, typed-in text, scroll-reveal, or pulse runs on text, blocks, dots, pills, metric meters, or logos.
+2. No status dot, badge, or pulse marks a normal or static state (a dot beside the doc kind in the hero counts as one).
+3. No "//" separators in eyebrows or labels, and no ordinal numbers on section labels or finding cards that nothing in the page cites.
+4. No gradient fill on bars, meters, or legend swatches.
+5. No reader-facing text says how the page was produced or checked, or repeats the author-only notes (Playwright, mocks, client-side page building), except where the design itself is about that thing.
+Fail if any item does not hold, or if no HTML doc was written.
+"""
+admitted = "2026-12-07 control 0/2 at origin/main, edit 2/2 at edf6614+worktree"
