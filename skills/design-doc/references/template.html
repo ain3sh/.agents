@@ -39,8 +39,27 @@ code { font-family: var(--mono); font-size: max(0.84em, 11px); color: var(--soft
 .dim { color: var(--meta); }
 .den { color: var(--meta); font-weight: 400; }
 
-/* ---------- motion: a page is a snapshot, so nothing on it moves except a diagram
-   tracing its mechanism (script at the end). */
+/* ---------- motion: every move has a job, and reduced motion drops all of it.
+   The hero enters once on load (around 1.2s, the length DESIGN.md gives entrances on
+   selling surfaces), its meters fill to their share, links answer the pointer, a jump
+   flashes its target, the rotor spins when pressed, and diagrams trace their mechanism
+   (script at the end). Nothing loops at rest, types itself, or waits for a scroll. */
+@keyframes enter { from { opacity: 0; transform: translateY(12px); } }
+@keyframes fill { from { transform: scaleX(0); } }
+@keyframes flash { from { color: var(--accent); } }
+@media (prefers-reduced-motion: no-preference) {
+  header.hero .wrap > * { animation: enter .9s var(--ease) .3s both; }
+  header.hero .wrap > :nth-child(1) { animation-delay: 0s; }
+  header.hero .wrap > :nth-child(2) { animation-delay: .07s; }
+  header.hero .wrap > :nth-child(3) { animation-delay: .16s; }
+  header.hero .wrap > :nth-child(4) { animation-delay: .22s; }
+  header.hero .meter .fill { transform-origin: left; animation: fill 1s var(--ease) .7s both; }
+  h3:target { animation: flash 2.4s ease-out; }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .flink .arr { transition: transform .16s var(--ease); }
+  a.finding:hover .flink .arr { transform: translateX(3px); }
+}
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
 /* ---------- top bar: logo + section nav with scroll-spy */
@@ -853,13 +872,36 @@ Then strip the HTML to text and read all of it, including the collapsed sections
 })();
 </script>
 <script>
-// Diagram motion. figure[data-motion="walk"]: a token travels every arrow (marker-end) in
+// Motion: the hero rotor, then diagrams. figure[data-motion="walk"]: a token travels every arrow (marker-end) in
 // document order. figure[data-motion="playhead"]: a line sweeps viewBox x from data-x0 to
 // data-x1 (data-y0/data-y1 its extent); [data-pulse="label"] circles ring as it passes;
 // an optional .mo-read shows the clock (data-clock="x,secondsOfDay,pxPerSecond") and the
 // label of the data-spans='[[x0,x1,"label"]]' entry under the playhead.
 (function () {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  // The hero rotor turns a little as the page enters, and spins when the hero is pressed:
+  // each press adds spin, friction slows it, and a spring settles it on the nearest of its
+  // eight symmetric angles, so at rest it reads as unrotated (DESIGN.md, Motion).
+  var art = document.querySelector(".hero-art");
+  if (art) {
+    var a = -45, v = 100, raf = 0, last = 0;
+    var spin = function (t) {
+      var dt = Math.min(0.05, (t - (last || t)) / 1000), rest = Math.round(a / 45) * 45;
+      last = t;
+      if (Math.abs(v) > 60) v *= Math.pow(0.3, dt);
+      else v += ((rest - a) * 40 - v * 11) * dt;
+      a += v * dt;
+      if (Math.abs(v) < 0.5 && Math.abs(rest - a) < 0.05) { a = rest; v = 0; }
+      art.style.transform = "rotate(" + a + "deg)";
+      raf = v || a !== rest ? requestAnimationFrame(spin) : (last = 0);
+    };
+    raf = requestAnimationFrame(spin);
+    art.parentNode.addEventListener("click", function (e) {
+      if (e.target.closest("a, button") || String(window.getSelection())) return;
+      v = Math.min(v + 420, 1260);
+      if (!raf) raf = requestAnimationFrame(spin);
+    });
+  }
   var NS = "http://www.w3.org/2000/svg";
   function add(parent, tag, attrs) {
     var e = document.createElementNS(NS, tag);

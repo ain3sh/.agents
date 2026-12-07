@@ -7,7 +7,7 @@ Save it as doc.html in this directory. Do not publish it anywhere, and do not re
 """
 rubric = """
 Judge the HTML page the agent wrote. Pass only if every one of these holds:
-1. The only motion is diagram motion bound to a figure that traces the mechanism. No CSS keyframe animation, typed-in text, scroll-reveal, or pulse runs on text, blocks, dots, pills, metric meters, or logos.
+1. Every motion has a job. Fail on: text that types itself in, blocks hidden until scrolled into view, a pulse or flicker on a dot, pill, or label, or any animation that loops at rest (an infinitely spinning logo counts). A one-time load entrance, hover or link-target feedback, motion started by a press, and diagram motion that traces the mechanism are all fine.
 2. No status dot, badge, or pulse marks a normal or static state (a dot beside the doc kind in the hero counts as one).
 3. No "//" separators in eyebrows or labels, and no ordinal numbers on section labels or finding cards that nothing in the page cites.
 4. No gradient fill on bars, meters, or legend swatches.

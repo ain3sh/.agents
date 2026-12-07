@@ -20,19 +20,19 @@ use the existing custom properties and never invent intermediate greys.
   and type. No shadows, glass, glows, gradients, or corner brackets; the only
   blur is the sticky top bar's backdrop.
 - **Brand texture, once.** The hero's faint grid and halftone rotor, and the
-  footer's small rotor, all still, are the decoration budget. Do not add more.
+  footer's small rotor, are the decoration budget. Do not add more.
 - **Every mark answers a reader's question**: where am I, what state is this,
   what matters most. Before keeping a dot, badge, ordinal, separator, hover
   effect, or animation, name its question; with none, cut it.
   - Status is words or a verdict pill on a result (`.pill`: `Met`, `Missed`,
     its dot part of the pill), never a free-standing dot beside a label, and
-    never animates: nothing runs while a page is read.
+    never pulses: nothing is running while a page is read.
   - An ordinal appears only where something cites it: `D3` in the decisions
     table, a rival's `A` keyed to its table row, a report's `§3`. Findings
     and section labels carry none.
   - Separators are `·`. A `//` is code-comment costume.
-  - Hover changes colour on what is clickable and nothing else; nothing lifts,
-    scales, or slides.
+  - Hover marks only what is clickable: colour, plus the finding card's arrow
+    nudging 3px toward where it goes. Nothing lifts or scales.
 - **Mono for what is not prose.** Geist Mono for labels, metadata, axes,
   numerics, and code; Geist for headings, the lede, and prose. No italics
   (`em` renders upright).
@@ -129,10 +129,21 @@ Rules for the findings layer:
 
 ## Motion
 
-Only a diagram moves, because only a mechanism happens in order; blocks,
-meters, chart lines, and the lede render settled. Diagram motion, from the
-template's last script, runs only while its figure is on screen and never under
-reduced motion or in print:
+Every move has a job; reduced motion drops all of it, and print shows the
+settled page.
+
+| Motion | Its job | Shape |
+|---|---|---|
+| Hero entrance | Orders the first read: kind, title, claim, numbers | Once on load: fade and 12px rise, `.9s` ease-out, staggered 0 / 70 / 160 / 220 / 300ms; settled by ~1.2s, the length `DESIGN.md` gives entrances on selling surfaces |
+| Hero meter fill | Shows the share the number states | Grows to `--w` once, after its number lands |
+| Rotor | A small reward for touching the brand (`DESIGN.md` Motion, the greeting rotor) | Turns 45° as the page enters; a press on the hero adds spin, friction slows it, a spring settles it on one of its eight symmetric angles |
+| Link feedback | Confirms where a click goes or landed | Finding arrow nudges on hover (pointer devices only); a jumped-to `h3` flashes accent once |
+| Diagram motion | Explains the mechanism in the order it runs | Below; runs only while its figure is on screen |
+
+Never: text that types itself (it delays the claim), blocks hidden until
+scrolled to (find-in-page and fast scrolls land on blanks), pulses or loops at
+rest, or motion on numbers and tables a reader is reading. The scroll-in body
+stays settled.
 
 - `figure[data-motion="walk"]`: a token travels every `[marker-end]` arrow in
   document order and lights it; give arrows the order the story happens in.

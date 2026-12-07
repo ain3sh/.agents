@@ -82,7 +82,7 @@ lost. The only sanctioned growth is a figure; prose height still shrinks, and
 - [ ] The Proposal walks one input through the shipped design end to end, in runtime order and present tense.
 - [ ] An RFC compares the status quo and every credible rival in Alternatives; Evidence rows are head to head on the same frame; the history grep in [structure](structure.md#the-final-design-not-the-prs-history) leaves no narration of the PR.
 - [ ] Decisions are one table that passed the smallest-vocabulary audit; at most two promoted cards, each with all four `dt` slots.
-- [ ] Fig 1 shows the mechanism moving under the headline, read from a motion capture.
+- [ ] Fig 1 shows the mechanism moving under the headline, read from a motion capture; with motion on, `document.getAnimations()` is empty ~2s after load (nothing loops at rest).
 - [ ] Open questions are ordered by leverage.
 - [ ] No TODO markers; no colophon, roster, meta-intros, or navigational sentences.
 - [ ] After any insertion, the lede and the section that owned the point were swept for duplication.
@@ -93,7 +93,7 @@ lost. The only sanctioned growth is a figure; prose height still shrinks, and
 - [ ] No viewport is a single unbroken paragraph block.
 - [ ] `doc.pdf` paginates without clipped tables or split cards.
 - [ ] `scrollHeight` after the content passes ≤ before, unless a figure was added; `prose.js` passes.
-- [ ] Orange marks only the primary path, labels, and the current timeline entry; controls stay grey; only diagrams move; no status dots; no italics, shadows, glows, gradients, corner brackets, `//`, or ordinals nothing cites.
+- [ ] Orange marks only the primary path, labels, and the current timeline entry; controls stay grey; every motion is in the components Motion table; no status dots; no italics, shadows, glows, gradients, corner brackets, `//`, or ordinals nothing cites.
 
 **Publish**
 - [ ] A gist draft is under ~1 MB and passed the truncation check; a conjure deploy was asked for and its URL loads (see [publishing](publishing.md)).
