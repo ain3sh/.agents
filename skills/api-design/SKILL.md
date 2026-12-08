@@ -1,6 +1,6 @@
 ---
 name: api-design
-description: "Use when designing or auditing an API, module boundary, or code structure, or deciding which module a fix belongs in: judge it from real call sites through four lenses."
+description: "Use when changing a fact, rule, or status that more than one module reads, even if the task names one, or when designing or auditing an API or module boundary: judge from real call sites."
 ---
 
 # API Design
