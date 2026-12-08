@@ -14,6 +14,9 @@ from typing import Any
 from unittest import mock
 from urllib.parse import unquote
 
+# The suite patches subprocess.run; a fixture that needs real git calls this.
+RUN = subprocess.run
+
 SCRIPT = Path(__file__).parents[1] / "scripts" / "pr-watch"
 _loader = importlib.machinery.SourceFileLoader("pr_watch", str(SCRIPT))
 pr_watch = importlib.util.module_from_spec(
@@ -283,10 +286,11 @@ RISK_LINE = (
 
 STOPPED_RISK_LINE = RISK_LINE.replace("(regression 2/5)", "(regression 4/5)")
 STOP_LINE = (
-    f"REVIEW_STOP {REPO}#{NUMBER} @ {HEAD}: fix loop closed. No patch or push. Reply to remaining findings; "
+    f"REVIEW_STOP {REPO}#{NUMBER} @ {HEAD}: fix loop closed. No fix push. A sync is no fix: on conflict or behind, "
+    "sync now, with only what the merge itself needs to pass. Reply to remaining findings; "
     "ticket and link what no user can hit. Run /review-pr ground-up on this PR, including its deeper pass; "
-    "only a completed .agents/review.md for this head, or for an ancestor with no bot finding since, "
-    "reopens fixing. Recheck with --once."
+    "only a completed .agents/review.md for this head, or for an ancestor with no bot finding since on a commit "
+    "beyond syncs, reopens fixing. Recheck with --once."
 )
 
 # factory-mono#28805: dev's base-filtered test never reports on the stack,
@@ -725,18 +729,22 @@ class OnceVerdictTest(unittest.TestCase):
             self.assertEqual(self.poll(github)[1][-1].split()[0], "ACTION")
 
     def test_only_completed_dossier_for_this_pr_and_head_authorizes_fixing(self) -> None:
-        reviewed, fix, later = "1" * 40, "2" * 40, HEAD
-        # reviewed <- fix <- later; BASE_OID is unrelated.
-        history = {(reviewed, fix), (reviewed, later), (fix, later)}
-
         with tempfile.TemporaryDirectory() as tmp:
-            def git(argv, **_):
-                if argv[1:3] == ["merge-base", "--is-ancestor"]:
-                    old, new = argv[3:5]
-                    return subprocess.CompletedProcess(argv, 0 if old == new or (old, new) in history else 1)
-                return subprocess.CompletedProcess(argv, 0, tmp + "\n")
+            def git(*argv: str) -> str:
+                return RUN(["git", "-C", tmp, *argv], capture_output=True, text=True, check=True).stdout.strip()
 
-            self.remote.side_effect = git
+            def commit(message: str, *parents: str) -> str:
+                return git("commit-tree", git("write-tree"), *(f for p in parents for f in ("-p", p)), "-m", message)
+
+            git("init", "-q")
+            git("config", "user.name", "Test")
+            git("config", "user.email", "test@example.com")
+            root = commit("base")
+            reviewed, dev = commit("reviewed", root), commit("dev", root)
+            # A sync merges the base into the reviewed head; a fix is a commit of the branch's own.
+            sync = commit("sync", reviewed, dev)
+            fix = commit("fix", sync)
+            self.remote.side_effect = lambda argv, **kw: RUN(argv, **{**kw, "cwd": tmp})
             dossier = Path(tmp) / ".agents/review.md"
             dossier.parent.mkdir()
             text = f"# PR {NUMBER} — Change\n\nrepo: {REPO}\nreviewed_head: {HEAD}\nmode: ground-up\nverdict: COMMENT\n\n## Reference design\nOne owner.\n"
@@ -749,12 +757,14 @@ class OnceVerdictTest(unittest.TestCase):
             # A follow-up on a ground-up review renames the mode and keeps the reference design.
             dossier.write_text(text.replace("mode: ground-up", "mode: follow-up"))
             self.assertTrue(pr_watch.ground_up_complete(REPO, NUMBER, HEAD))
-            # Fix commits on a reviewed head need no second pass, until a bot
-            # finds something on one of them.
+            # Heads built on the reviewed one need no second pass until a bot
+            # finds something on a commit of the branch's own. The risk
+            # assessment re-scores every push, a sync's merge commit included.
             dossier.write_text(text.replace(HEAD, reviewed))
-            self.assertTrue(pr_watch.ground_up_complete(REPO, NUMBER, later, {reviewed}))
-            self.assertFalse(pr_watch.ground_up_complete(REPO, NUMBER, later, {reviewed, fix}))
-            self.assertFalse(pr_watch.ground_up_complete(REPO, NUMBER, BASE_OID))
+            self.assertTrue(pr_watch.ground_up_complete(REPO, NUMBER, sync, {reviewed, sync}))
+            self.assertTrue(pr_watch.ground_up_complete(REPO, NUMBER, fix, {reviewed, sync}))
+            self.assertFalse(pr_watch.ground_up_complete(REPO, NUMBER, fix, {reviewed, fix}))
+            self.assertFalse(pr_watch.ground_up_complete(REPO, NUMBER, dev))
 
     def test_bot_owned_pr_counts_only_actual_post_review_push_tips(self) -> None:
         github = GitHub("CLEAN")
