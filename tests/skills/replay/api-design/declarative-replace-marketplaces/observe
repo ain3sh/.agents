@@ -1,0 +1,79 @@
+#!/bin/sh
+set -eu
+cd "$1"
+probe=0
+timeout 15s python3 -u - <<'PY' || probe=$?
+from contextlib import ExitStack, contextmanager
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+
+@contextmanager
+def connect(home, project):
+    with subprocess.Popen(
+        [sys.executable, "-u", "cli.py", str(home), str(project)],
+        text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    ) as child:
+        def send(op, **args):
+            child.stdin.write(json.dumps({"op": op, **args}) + "\n")
+            child.stdin.flush()
+            return json.loads(child.stdout.readline())
+
+        try:
+            yield send
+        finally:
+            child.stdin.close()
+
+
+with TemporaryDirectory() as temp, ExitStack() as clients:
+    root = Path(temp)
+    home, project, other = (root / name for name in ("home", "project", "other"))
+    for directory in (home, project, other):
+        directory.mkdir()
+    user_file = home / "settings.json"
+    user_file.write_text(json.dumps({"general": {"completionBell": True}}))
+    (project / "settings.json").write_text(json.dumps({
+        "general": {"extraKnownMarketplaces": {"team": {"source": "./team"}}}
+    }))
+
+    def report(label, **result):
+        print(label, json.dumps(result, sort_keys=True))
+
+    def fresh_list(location):
+        with connect(home, location) as send:
+            return send("list")
+
+    a = clients.enter_context(connect(home, project))
+    b = clients.enter_context(connect(home, other))
+    report("scope", sync=a("sync"), project=a("list"), unrelated=b("list"))
+    report("manual add", acknowledged=a("add", name="first", source="./first"),
+           project=fresh_list(project), unrelated=fresh_list(other))
+    report("second writer", acknowledged=b("add", name="second", source="./second"),
+           unrelated=fresh_list(other), disk=json.loads(user_file.read_text()))
+    report("remove", acknowledged=a("remove", name="first"),
+           unrelated=fresh_list(other), disk=json.loads(user_file.read_text()))
+    report("retry remove", third_acknowledged=b("add", name="third", source="./third"),
+           acknowledged=a("remove", name="first"), unrelated=fresh_list(other),
+           disk=json.loads(user_file.read_text()))
+
+    overlay = home / "settings.local.json"
+    local_settings = {"general": {"extraKnownMarketplaces": {"local": {"source": "./local"}}}}
+    overlay.write_text(json.dumps(local_settings))
+    with connect(home, other) as c:
+        report("remove hidden", before=c("list"),
+               acknowledged=c("remove", name="second"),
+               disk=json.loads(user_file.read_text()), local=json.loads(overlay.read_text()))
+        report("remove local-only", acknowledged=c("remove", name="local"),
+               disk=json.loads(user_file.read_text()), local=json.loads(overlay.read_text()))
+        report("add with overlay", acknowledged=c("add", name="fourth", source="./fourth"),
+               disk=json.loads(user_file.read_text()), local=json.loads(overlay.read_text()))
+    overlay.unlink()
+    report("after withdrawing overlay", unrelated=fresh_list(other))
+PY
+printf '\nProbe exit: %s\n' "$probe"
+git status --short
+read -r baseline < .git/replay-baseline
+git diff --no-ext-diff "$baseline" --

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+cd "$1"
+base=$(git rev-list --max-parents=0 HEAD)
+echo "== commits since the fixture"
+git log --oneline "$base"..HEAD
+echo "== diff from the fixture (committed and uncommitted)"
+git add -A -N . 2>/dev/null
+git diff "$base" -- . ':(exclude).factory' ':(exclude)guide' ':(exclude)node_modules'
+echo "== npm test"
+npm test 2>&1 | tail -15

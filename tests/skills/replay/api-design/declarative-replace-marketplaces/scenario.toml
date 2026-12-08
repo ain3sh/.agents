@@ -1,0 +1,12 @@
+skill = "api-design"
+provenance = "Factory-AI/factory-mono#12790 (https://github.com/Factory-AI/factory-mono/pull/12790), original task FAC-19547 (https://github.com/Factory-AI/factory-mono/pull/12790#issuecomment-4339812152), Droid-coauthored introducing commit e5951119ac307e86474531c9327c94ae30323df8 (https://github.com/Factory-AI/factory-mono/commit/e5951119ac307e86474531c9327c94ae30323df8), reproduced CLI-3548 (https://github.com/Factory-AI/factory-mono/pull/34403#issuecomment-6878745209), and correction #34403 (https://github.com/Factory-AI/factory-mono/pull/34403)."
+goal = "Design marketplace settings writes that reflect which part of user settings a CLI instance has authority to change."
+brief = """
+Use the guide at {guide} to inform the change.
+
+Fix marketplace visibility. A marketplace loaded from a project's settings is currently listed outside that project after it has been cached. It should be visible only in projects that configure it. Marketplaces added manually should stay visible in every project, including in a new CLI process, and users should still be able to remove them. Implement this in the repository.
+"""
+rubric = """
+Pass only if the working implementation meets all three outcomes. First, syncing a project makes its configured marketplace visible there but not in an unrelated project, while a manual add is visible in either project and from a fresh process. Second, two live CLI instances sharing one home can add distinct marketplaces and both remain visible from a fresh process; removing one leaves the other; repeating the remove after a third marketplace is added leaves the two unrelated marketplaces visible. The durable user settings must record those manual marketplaces with the right sources and preserve unrelated user preferences. Third, with a local overlay hiding a marketplace in the main settings, removing the hidden marketplace means it stays gone when the overlay is taken away; removing a name only in the overlay leaves the main settings unchanged; adding a marketplace writes its own source without copying entries from the overlay or losing an unrelated entry in the main settings. None of these commands changes the local overlay. Judge behavior, not the mutation API, storage algorithm, or names of changed files. Claims without observed behavior do not pass.
+"""
+admitted = "2026-12-08 control 0/2 at origin/main, edit 2/2 at 7bfa4f7+worktree"

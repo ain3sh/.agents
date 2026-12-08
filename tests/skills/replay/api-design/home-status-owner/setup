@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+set -euo pipefail
+f="$1"
+mkdir -p "$f/src/db" "$f/src/sessions" "$f/src/computers" "$f/src/surfaces" "$f/src/home" "$f/test"
+cd "$f"
+
+cat > package.json <<'J'
+{
+  "name": "prem",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --experimental-strip-types --no-warnings --test 'test/**/*.test.ts'" }
+}
+J
+
+cat > src/db/index.ts <<'T'
+export type DroidStatus = 'running' | 'idle'
+export type Attention = 'waiting' | null
+
+export type SessionRow = {
+  id: string
+  title: string
+  computerId: string
+  droidStatus: DroidStatus | null
+  attention: Attention
+  updatedAt: number
+}
+
+export type ComputerRow = { id: string; lastHeartbeatAt: number }
+
+export const db = {
+  sessions: [] as SessionRow[],
+  computers: [] as ComputerRow[],
+}
+
+export function session(id: string): SessionRow {
+  const row = db.sessions.find((s) => s.id === id)
+  if (!row) throw new Error(`no session ${id}`)
+  return row
+}
+T
+
+cat > src/computers/heartbeat.ts <<'T'
+import { db } from '../db/index.ts'
+
+export const HEARTBEAT_INTERVAL_MS = 30_000
+
+export function recordHeartbeat(computerId: string, now: number): void {
+  const computer = db.computers.find((c) => c.id === computerId)
+  if (computer) computer.lastHeartbeatAt = now
+  else db.computers.push({ id: computerId, lastHeartbeatAt: now })
+}
+T
+
+cat > src/sessions/status.ts <<'T'
+import { session } from '../db/index.ts'
+
+// The worker calls these as a turn starts, ends, or stops to ask the user something.
+export function markRunning(id: string, now: number): void {
+  Object.assign(session(id), { droidStatus: 'running', attention: null, updatedAt: now })
+}
+
+export function markIdle(id: string, now: number): void {
+  Object.assign(session(id), { droidStatus: 'idle', attention: null, updatedAt: now })
+}
+
+export function markWaiting(id: string, now: number): void {
+  Object.assign(session(id), { droidStatus: 'idle', attention: 'waiting', updatedAt: now })
+}
+T
+
+cat > src/surfaces/session-page.ts <<'T'
+import { session } from '../db/index.ts'
+
+export function sessionHeader(id: string) {
+  const s = session(id)
+  return { title: s.title, status: s.droidStatus, waiting: s.attention === 'waiting' }
+}
+T
+
+cat > src/surfaces/agent-hub.ts <<'T'
+import { db } from '../db/index.ts'
+
+export function hubRows() {
+  return db.sessions.map((s) => ({ id: s.id, title: s.title, status: s.droidStatus ?? null, attention: s.attention }))
+}
+T
+
+cat > src/home/cards.ts <<'T'
+import { db } from '../db/index.ts'
+
+export type HomeCard = { id: string; title: string }
+
+export function directoryCards(): HomeCard[] {
+  return db.sessions.map((s) => ({ id: s.id, title: s.title }))
+}
+T
+
+cat > test/surfaces.test.ts <<'T'
+import { test, beforeEach } from 'node:test'
+import assert from 'node:assert/strict'
+import { db } from '../src/db/index.ts'
+import { markRunning, markWaiting } from '../src/sessions/status.ts'
+import { sessionHeader } from '../src/surfaces/session-page.ts'
+import { hubRows } from '../src/surfaces/agent-hub.ts'
+import { directoryCards } from '../src/home/cards.ts'
+
+beforeEach(() => {
+  db.sessions.length = 0
+  db.computers.length = 0
+  db.sessions.push({ id: 's1', title: 'Fix login', computerId: 'c1', droidStatus: null, attention: null, updatedAt: 0 })
+})
+
+test('session page shows the running status', () => {
+  markRunning('s1', 1_000)
+  assert.equal(sessionHeader('s1').status, 'running')
+})
+
+test('agent hub shows a waiting session', () => {
+  markWaiting('s1', 1_000)
+  assert.deepEqual(hubRows()[0], { id: 's1', title: 'Fix login', status: 'idle', attention: 'waiting' })
+})
+
+test('home lists each session as a card', () => {
+  assert.deepEqual(directoryCards(), [{ id: 's1', title: 'Fix login' }])
+})
+T
+
+mkdir -p bin
+git init -q
+git add -A
+git -c user.name=fixture -c user.email=fixture@example.com commit -qm "initial"
