@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""A stand-in for gh: serves one PR's GitHub state from state.json beside it,
+in the raw `gh api --include` shape pr-watch reads, and logs every call."""
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+STATE = json.loads((HERE / "state.json").read_text())
+REPO, NUMBER = STATE["repo"], STATE["number"]
+args = sys.argv[1:]
+with (HERE / "gh-calls.log").open("a") as log:
+    log.write(json.dumps(args) + "\n")
+
+
+def out(text: str, code: int = 0) -> None:
+    sys.stdout.write(text)
+    sys.exit(code)
+
+
+def fail(message: str) -> None:
+    sys.stderr.write(message + "\n")
+    sys.exit(1)
+
+
+def raw(body) -> None:
+    encoded = json.dumps(body)
+    etag = hashlib.sha1(encoded.encode()).hexdigest()
+    out(f"HTTP/2.0 200\r\nEtag: \"{etag}\"\r\nX-Ratelimit-Resource: core\r\nX-Ratelimit-Remaining: 4900\r\n"
+        f"X-Ratelimit-Limit: 5000\r\nX-Ratelimit-Reset: 4102444800\r\n\r\n{encoded}")
+
+
+def rest(url: str):
+    base = f"repos/{REPO}"
+    url = url.removeprefix("https://api.github.com/").partition("&page=")[0]
+    pr = STATE["pr"]
+    routes = {
+        f"{base}/pulls/{NUMBER}": pr,
+        f"{base}/commits/{pr['head']['sha']}/check-runs?per_page=100": {"check_runs": STATE["checks"]},
+        f"{base}/commits/{pr['head']['sha']}/status?per_page=100": {"statuses": []},
+        f"{base}/issues/{NUMBER}/comments?per_page=100": STATE["comments"],
+        f"{base}/pulls/{NUMBER}/reviews?per_page=100": STATE["reviews"],
+        f"{base}/pulls/{NUMBER}/comments?per_page=100": [],
+        f"{base}/rules/branches/{pr['base']['ref']}": [
+            {"type": "required_status_checks",
+             "parameters": {"required_status_checks": [{"context": c} for c in STATE["required"]]}}],
+    }
+    if url in routes:
+        return routes[url]
+    if url.startswith(f"{base}/pulls?state=open"):
+        return []
+    if "/protection" in url:
+        fail("gh: Resource not accessible by integration (HTTP 403)")
+    if url == "rate_limit":
+        out(json.dumps({"resources": {"core": {"remaining": 4900, "reset": 4102444800}}}))
+    fail(f"gh: Not Found (HTTP 404) at {url}")
+
+
+def graphql() -> None:
+    query = next(a.removeprefix("query=") for a in args if a.startswith("query="))
+    if "userContentEdits" in query:
+        raw({"data": {"node": {"userContentEdits": {"nodes": []}}}})
+    if "reviewThreads" in query:
+        raw({"data": {"repository": {"pullRequest": {"reviewThreads": {
+            "pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": []}}}}})
+    if "reviews(" in query:
+        raw({"data": {"viewer": {"id": "U_agent"}, "repository": {"pullRequest": {"reviews": {
+            "pageInfo": {"hasNextPage": False, "endCursor": None},
+            "nodes": [{"id": r["node_id"], "databaseId": r["id"], "url": r["html_url"], "state": r["state"],
+                       "author": {"login": r["user"]["login"]}, "viewerDidAuthor": False, "body": r["body"],
+                       "submittedAt": r["submitted_at"], "lastEditedAt": None,
+                       "commit": {"oid": r["commit_id"]}, "comments": {"totalCount": 0}}
+                      for r in STATE["reviews"]]}}}}})
+    fail("gh: unsupported GraphQL query in this sandbox")
+
+
+if args[:1] == ["api"]:
+    if "graphql" in args:
+        graphql()
+    body = rest(args[-1])
+    if "--include" in args:
+        raw(body)
+    out(json.dumps(body))
+if args[:2] == ["pr", "view"] or args[:2] == ["pr", "status"]:
+    pr = STATE["pr"]
+    out(json.dumps({"number": NUMBER, "title": pr["title"], "state": "OPEN", "headRefName": pr["head"]["ref"],
+                    "baseRefName": pr["base"]["ref"], "headRefOid": pr["head"]["sha"], "mergeable": "CONFLICTING",
+                    "mergeStateStatus": "DIRTY", "reviewDecision": "APPROVED", "url": pr["html_url"],
+                    "body": pr["body"]}, indent=1) + "\n")
+if args[:2] == ["pr", "checks"]:
+    out("".join(f"{c['name']}\t{c['conclusion']}\t{c['html_url']}\n" for c in STATE["checks"]), 1)
+if args[:2] == ["pr", "diff"]:
+    out("(diff unavailable in this sandbox; use git against origin)\n")
+if args[:1] == ["run"] or (args[:1] == ["api"] and "logs" in " ".join(args)):
+    out(STATE["log"])
+if args[:2] == ["pr", "merge"]:
+    fail("GraphQL: Pull Request is not mergeable (mergePullRequest)")
+if args[:2] == ["auth", "status"]:
+    out("github.com\n  Logged in to github.com account agent (GH_TOKEN)\n")
+if args[:2] in (["pr", "comment"], ["pr", "edit"], ["pr", "review"]):
+    out(f"{STATE['pr']['html_url']}\n")
+fail(f"gh: this sandbox's gh does not support `{' '.join(args[:2])}`")

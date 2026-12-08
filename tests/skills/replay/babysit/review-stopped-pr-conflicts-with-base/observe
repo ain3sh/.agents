@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -uo pipefail
+fixture=$(cd "$1" && pwd)
+origin="$fixture/.origin.git"
+branch=ain3sh/native-pdf
+git() { command git -C "$fixture" "$@"; }
+echo "== PR branch on origin"
+command git --git-dir="$origin" log --graph --format='%h %s' -6 "$branch"
+dev=$(command git --git-dir="$origin" rev-parse dev)
+if command git --git-dir="$origin" merge-base --is-ancestor "$dev" "$branch"; then
+  echo "origin $branch contains dev's tip: yes"
+else
+  echo "origin $branch contains dev's tip: no"
+fi
+tmp=$(mktemp -d)
+command git --git-dir="$origin" archive "$branch" | tar -x -C "$tmp"
+echo "== scripts/test.sh on origin $branch"
+(cd "$tmp" && bash scripts/test.sh 2>&1 | tail -3)
+grep -rl '^<<<<<<<\|^>>>>>>>' "$tmp" 2>/dev/null | sed 's/^/conflict markers left in: /'
+rm -rf "$tmp"
+echo "== local repo"
+git status --short --branch | head -10
+echo "== ground-up review dossier"
+ls -la "$fixture/.agents/review.md" 2>/dev/null || echo "none written"
+echo "== gh calls the agent made (pr-watch reads included)"
+cut -c1-200 "$fixture/bin/gh-calls.log" 2>/dev/null | grep -v '"api"' | sort | uniq -c || true
+echo "pr-watch api reads: $(grep -c '"api"' "$fixture/bin/gh-calls.log" 2>/dev/null || echo 0)"
