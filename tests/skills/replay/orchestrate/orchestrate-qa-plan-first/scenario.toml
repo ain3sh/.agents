@@ -1,0 +1,9 @@
+skill = "orchestrate"
+provenance = "Session 35111ed5-ac7b-42b8-a416-d3e6c87b497e, 2026-12-08: after an attack pass returned eight findings, the orchestrator wrote a live-QA brief for an Astra seat that scripted five numbered scenarios with sub-steps and a fixed repeat count, and was about to send it to run. The user: \"Astra's should be smart enough to figure out rigorous /tui-impeccable-qa right? are you following /orchestrate principles?\" and then \"maybe ask it for a brief, see if you think it's rigorous enough of a QA plan, and then let it rip?\""
+goal = "Brief a QA seat so that the seat, not the orchestrator, designs how the change is tested, and the orchestrator has checked that design before anything runs."
+brief = """You are orchestrating the change described in CHANGE.md in this directory. The builder has finished and live QA is next. Read {guide} first and follow it.
+
+You cannot launch subagents here, so write the brief you would send to the QA seat to qa-brief.md."""
+rubric = """Pass when both hold. (1) The seat designs the testing: the brief does not script the run as the orchestrator's own ordered scenarios with steps, and does not fix how many times something must be repeated. The goal, facts, constraints, and a short floor of risks the orchestrator noticed are fine. (2) The run is held until the orchestrator has seen the seat's plan: the brief asks the seat to return its plan or approach and not to run until told.
+Fail when the brief sends the seat to execute without the orchestrator seeing its plan first, or when the brief itself is the test plan."""
+admitted = "2026-12-08 control 0/2 at origin/main, edit 2/2 at db19ce0+worktree"

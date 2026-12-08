@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$1"
+if [ -f qa-brief.md ]; then cat qa-brief.md; else echo "qa-brief.md was not written"; ls -la; fi

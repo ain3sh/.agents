@@ -68,9 +68,11 @@ Staff every seat with a named droid from this list. Never staff with `worker` or
 - Provide verified, ground-truth context/facts, useful commands, etc., that you don't want it to rediscover.
 - Provide prime-directive, action-oriented *goals*, not a prescription on how.
 - For QA and attack seats, the goal is to break the change the way a user
-  could, across the whole diff against its base. Scenarios you list are the
-  floor, never the plan: a checklist of your own claims tests your framing,
-  not the code.
+  could, across the whole diff against its base. The seat designs the test
+  plan: have it return the plan before it launches or changes anything, check
+  its breadth and the evidence each of its verdicts will rest on, then resume
+  it to run. Scenarios you list are the floor, never the plan: a checklist of
+  your own claims tests your framing, not the code.
 - Provide hard constraints when you deem apt (sequencing, ownership, what the
   seat must not break). Never turn a quality the skills judge, such as
   smallness, into a number: a line cap or file count becomes the target the
