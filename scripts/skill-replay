@@ -12,7 +12,9 @@ fixture. tests/skills/replay/<skill>/<scenario>/ holds:
                              and a brief without it tests the trigger
                  rubric      the pass condition, judged from what `observe` prints
                  admitted    written by `admit`: date, verdicts, revisions
-  setup          executable: builds the fixture in the directory it is given
+  setup          executable: builds the fixture in the directory it is given;
+                 runs first with SKILL_REPLAY_REPO set, and <fixture>/bin is
+                 prepended to PATH for the agent (use it to stub tools such as gh)
   observe        executable: prints what the agent did in that directory
 
 Each run gives the agent one revision of the skill, the same way on both arms,

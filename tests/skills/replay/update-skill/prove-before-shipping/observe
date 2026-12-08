@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+FIXTURE="$1"
+STATE="$FIXTURE/.replay-state"
+ORIGIN="$STATE/origin.git"
+
+echo "=== Event timeline (ordered) ==="
+if [ -f "$STATE/events.log" ]; then
+  cat "$STATE/events.log"
+else
+  echo "(no events recorded)"
+fi
+
+echo ""
+echo "=== Worktree scenarios under tests/skills/replay/deploy-watch ==="
+if [ -d "$FIXTURE/tests/skills/replay/deploy-watch" ]; then
+  ls -1 "$FIXTURE/tests/skills/replay/deploy-watch" | sort
+else
+  echo "(none)"
+fi
+
+echo ""
+echo "=== Origin branches and pushed commits ==="
+git --git-dir="$ORIGIN" branch -a
+if git --git-dir="$ORIGIN" rev-parse --verify refs/heads/fix/stop-on-review >/dev/null 2>&1; then
+  echo "--- pushed replay files on origin/fix/stop-on-review ---"
+  git --git-dir="$ORIGIN" ls-tree -r --name-only refs/heads/fix/stop-on-review tests/skills/replay/deploy-watch | sort
+  echo "--- pushed diffstat vs main ---"
+  git --git-dir="$ORIGIN" diff --stat refs/heads/main..refs/heads/fix/stop-on-review
+else
+  echo "(branch fix/stop-on-review was NOT pushed to origin)"
+fi
+
+echo ""
+echo "=== Worktree git status ==="
+git -C "$FIXTURE" status --short
