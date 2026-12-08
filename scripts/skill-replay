@@ -2,7 +2,8 @@
 """Replay a skill's held-out scenarios on its old revision and on your edit.
 
 A scenario is a real situation where an agent once acted wrong, rebuilt as a
-fixture. tests/skills/replay/<skill>/<scenario>/ holds:
+fixture. Draft it in any directory outside the bank; `admit` moves it to
+tests/skills/replay/<skill>/<scenario>/, which holds:
 
   scenario.toml  skill       the skill it grades, or AGENTS.md for the
                              operating principles every session loads
@@ -12,15 +13,20 @@ fixture. tests/skills/replay/<skill>/<scenario>/ holds:
                              and a brief without it tests the trigger
                  rubric      the pass condition, judged from what `observe` prints
                  admitted    written by `admit`: date, verdicts, revisions
-  setup          executable: builds the fixture in the directory it is given;
-                 runs first with SKILL_REPLAY_REPO set, and <fixture>/bin is
-                 prepended to PATH for the agent (use it to stub tools such as gh)
+  setup          executable: builds the fixture in the directory it is given
   observe        executable: prints what the agent did in that directory
+
+A run makes an empty <fixture> directory and calls `setup <fixture>` from the
+scenario's directory, with SKILL_REPLAY_REPO naming this checkout's root; a
+failing setup aborts the run. The agent then works in <fixture> with
+<fixture>/bin first on PATH, so a script there stubs a tool the sandbox cannot
+reach, such as gh. Last, `observe <fixture>` runs the way setup did, and its
+first 20,000 characters of stdout are the judge's evidence.
 
 Each run gives the agent one revision of the skill, the same way on both arms,
 and runs `droid exec --auto high` on the brief from the fixture. A brief that
-names {guide} tests the body: the revision is copied to <fixture>/guide/ and the
-installed skill is hidden. A brief without {guide} tests the trigger: the
+names {guide} tests the body: the revision is copied to <fixture>/guide/, {guide}
+becomes <fixture>/guide/SKILL.md, and the installed skill is hidden. A brief without {guide} tests the trigger: the
 revision is installed in <fixture>/.factory/skills/, where it replaces the
 installed skill, and the agent decides from its description whether to load it.
 The evidence of every run ends with the skills the agent activated, so a trigger
