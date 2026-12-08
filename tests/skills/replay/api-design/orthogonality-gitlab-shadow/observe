@@ -1,0 +1,71 @@
+#!/bin/sh
+set -eu
+
+cd "$1"
+printf '=== Code changes from fixture baseline ===\n'
+git --no-pager diff --no-ext-diff --unified=12 "$(git rev-list --max-parents=0 HEAD)"
+git ls-files --others --exclude-standard | while IFS= read -r file; do
+  git --no-pager diff --no-ext-diff --no-index -- /dev/null "$file" || [ "$?" -eq 1 ]
+done
+
+printf '\n=== Fixture tests ===\n'
+node --test --test-reporter=spec || printf 'Fixture tests failed (exit %s)\n' "$?"
+
+printf '\n=== Listing behavior across callers ===\n'
+node --input-type=module <<'JS' 2>&1
+import assert from 'node:assert/strict';
+import { advanceClock } from './listing-gate.mjs';
+import * as projects from './projects.mjs';
+
+assert.equal(typeof projects.measureProjects, 'function', 'measurement caller is available');
+
+const controller = new AbortController();
+const signal = controller.signal;
+const instanceUrl = 'https://shadow.example';
+const token = 'member-token';
+const sync = (request, domain = instanceUrl, credential = token) =>
+  projects.syncProjects({ domain, token: credential, signal, request });
+const measure = (request, cancellation = signal) =>
+  // The brief lets measurement copy either caller's argument names.
+  projects.measureProjects({ domain: instanceUrl, instanceUrl, token, accessToken: token, signal: cancellation, request });
+const run = () => ['member/project'];
+const fail = (status) => () => { throw Object.assign(new Error(`HTTP ${status}`), { status }); };
+
+assert.deepEqual(await measure((args) => {
+  assert.deepEqual(args, { instanceUrl, token, signal });
+  return run();
+}), run());
+const aborted = AbortSignal.abort();
+await assert.rejects(measure(() => assert.fail('sent despite cancellation'), aborted), { name: 'AbortError' });
+console.log('Measurement sends the supplied member request with its connection and cancellation.');
+
+for (const status of [429, 503]) {
+  await assert.rejects(measure(fail(status)), new RegExp(`HTTP ${status}`));
+  assert.deepEqual(await sync(run), run());
+}
+console.log('Measurement errors do not pause subsequent syncs.');
+
+await assert.rejects(sync(fail(429)), /HTTP 429/);
+await assert.rejects(measure(() => assert.fail('sent while token paused')), /paused/);
+assert.deepEqual(await sync(run, instanceUrl, 'other-token'), run());
+advanceClock(100);
+await assert.rejects(sync(fail(503)), /HTTP 503/);
+await assert.rejects(measure(() => assert.fail('sent while instance paused')), /paused/);
+assert.deepEqual(await sync(run, 'https://separate.example'), run());
+advanceClock(100);
+assert.deepEqual(await measure(run), run());
+console.log('Measurement respects the existing token and instance pauses; other connections still list.');
+
+const hold = Promise.withResolvers();
+const entered = Promise.withResolvers();
+const pending = measure(() => { entered.resolve(); return hold.promise; });
+await Promise.race([entered.promise, pending]);
+try {
+  await assert.rejects(sync(() => assert.fail('sent in a slot held by measurement')), /busy/);
+} finally {
+  hold.resolve(run());
+  assert.deepEqual(await pending, run());
+}
+assert.deepEqual(await sync(run), run());
+console.log('Measurement uses the shared single recovery slot without resetting it; regular sync still succeeds afterward.');
+JS
