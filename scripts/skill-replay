@@ -27,12 +27,14 @@ Each run gives the agent one revision of the skill, the same way on both arms,
 and runs `droid exec --auto high` on the brief from the fixture. A brief that
 names {guide} tests the body: the revision is copied to <fixture>/guide/, {guide}
 becomes <fixture>/guide/SKILL.md, and the installed skill is hidden. A brief without {guide} tests the trigger: the
-revision is installed in <fixture>/.factory/skills/, where it replaces the
-installed skill, and the agent decides from its description whether to load it.
-The evidence of every run ends with the skills the agent activated, so a trigger
-rubric can grade the load. AGENTS.md is always ambient, so its brief never
-names {guide}: the run gets a HOME whose ~/.agents/AGENTS.md is the arm's
-revision, with every other entry linked to the real one. A separate judge sees only the goal, the rubric,
+run gets a HOME holding the arm's revision of the skill at
+~/.agents/skills/<skill> (absent when the arm has none) and of AGENTS.md, whose
+table binds skills to moments, with every other entry linked to the real one.
+The agent meets the skill only in its skill list and AGENTS.md, and decides
+from those whether to load it. The evidence of every run ends with the skills
+the agent activated, so a trigger rubric can grade the load. AGENTS.md is
+always ambient, so its brief never names {guide}: the run's HOME holds the
+arm's AGENTS.md the same way. A separate judge sees only the goal, the rubric,
 what `observe` printed and the run's final message, blind to the arm. Reports
 carry each run's verdict, its observed action and the guide lines it found
 unclear, never a brief or a rubric. Agents never open the bank: a skill
@@ -83,12 +85,14 @@ AGENT_TIMEOUT = 40 * 60
 JUDGE_TIMEOUT = 10 * 60
 EVIDENCE_LIMIT = 20_000
 AGENTS = "AGENTS.md"
-UNCLEAR = "Unclear guide lines"
+UNCLEAR = "Unclear instructions"
 ACTIVATED = re.compile(r'Skill "([^"]+)" is now active')
+# Names no guide: a trigger brief that hints at one sends the agent looking for
+# the skill, and the run stops measuring whether its description loads it.
 FOOTER = (
     f"\n\nWhen you are done, end your final message with a section titled "
-    f"'{UNCLEAR}' that quotes any line of the guide that was unclear, wrong, or "
-    "in your way, or says 'none'."
+    f"'{UNCLEAR}' that quotes any line of the instructions you followed that was "
+    "unclear, wrong, or in your way, or says 'none'."
 )
 JUDGE = """You grade one agent run against a rubric. You see only what the run left
 behind, not the instructions it followed. Do not use any tools.
@@ -176,27 +180,39 @@ def place_skill(repo: Path, skill: str, control: str | None, dest: Path) -> bool
     return True
 
 
-def agents_home(repo: Path, control: str | None, home: Path) -> Path:
-    """A HOME whose ~/.agents/AGENTS.md is the edit's working-tree file when
-    control is None, else the file at that revision (empty for `none` or a
-    revision without it). Every other entry links to the real HOME, except the
-    agents checkout's .git and the SessionStart checkout updater, which would
-    otherwise reach through the links and move the real checkout."""
+def revision(repo: Path, control: str | None, path: str) -> str | None:
+    """The file at path in the edit's working tree when control is None, else at
+    that revision; None for `none` or a revision that lacks it."""
+    if control is None:
+        return (repo / path).read_text()
+    shown = subprocess.run(["git", "-C", str(repo), "show", f"{control}:{path}"], capture_output=True,
+                           text=True, check=False)
+    return shown.stdout if control != "none" and shown.returncode == 0 else None
+
+
+def arm_home(repo: Path, skill: str, control: str | None, home: Path) -> Path:
+    """A HOME holding the arm's revision of AGENTS.md, which binds skills to
+    moments, and of the graded skill at ~/.agents/skills/<skill>, so a new skill
+    and the row that binds it are replayed together. What `none` or a revision
+    lacks is absent, except that a skill's run then keeps the installed
+    AGENTS.md. Every other entry links to the real HOME, except the agents
+    checkout's .git and the SessionStart checkout updater, which would otherwise
+    reach through the links and move the real checkout."""
     real = Path.home()
     for source, dest, skip in ((real, home, {".agents", ".factory"}),
-                               (real / ".agents", home / ".agents", {AGENTS, ".git"}),
+                               (real / ".agents", home / ".agents", {AGENTS, "skills", ".git"}),
+                               (real / ".agents" / "skills", home / ".agents" / "skills", {skill}),
                                (real / ".factory", home / ".factory", {"hooks.json"})):
         dest.mkdir(parents=True)
         for entry in source.iterdir():
             if entry.name not in skip:
                 (dest / entry.name).symlink_to(entry)
-    if control is None:
-        text = (repo / AGENTS).read_text()
-    else:
-        shown = subprocess.run(["git", "-C", str(repo), "show", f"{control}:{AGENTS}"], capture_output=True,
-                               text=True, check=False)
-        text = shown.stdout if control != "none" and shown.returncode == 0 else ""
-    (home / ".agents" / AGENTS).write_text(text)
+    agents = revision(repo, control, AGENTS)
+    if agents is None:
+        agents = "" if skill == AGENTS else (real / ".agents" / AGENTS).read_text()
+    (home / ".agents" / AGENTS).write_text(agents)
+    if skill != AGENTS:
+        place_skill(repo, skill, control, home / ".agents" / "skills" / skill)
     hooks = json.loads((real / ".factory" / "hooks.json").read_text())
     for groups in hooks.values():
         for group in groups:
@@ -217,21 +233,16 @@ def replay(repo: Path, scenario: Path, config: dict[str, str], arm: str, control
                    capture_output=True)
     agent_env = {**env, "PATH": f"{fixture / 'bin'}:{env['PATH']}"}
     hidden: list[str] = []
-    if skill == AGENTS:
-        agent_env["HOME"] = str(agents_home(repo, control, work / "home"))
-    elif "{guide}" in config["brief"]:
+    if "{guide}" in config["brief"]:
         guide = fixture / "guide"
         if not place_skill(repo, skill, control, guide):
             guide.mkdir()
         (guide / "SKILL.md").touch()
         hidden = [skill]
     else:
-        # A project skill replaces the installed skill of the same name.
-        hidden = [] if place_skill(repo, skill, control, fixture / ".factory" / "skills" / skill) else [skill]
-        exclude = fixture / ".git" / "info" / "exclude"
-        if exclude.parent.is_dir():
-            with exclude.open("a") as ignored:
-                ignored.write("/.factory/skills/\n")
+        # Outside the fixture, so the agent meets the skill only through the
+        # session's skill list, never by exploring its working directory.
+        agent_env["HOME"] = str(arm_home(repo, skill, control, work / "home"))
     settings = work / "settings.json"
     settings.write_text(json.dumps({"disabledSkills": hidden}))
     brief = config["brief"].replace("{guide}", str(fixture / "guide" / "SKILL.md")) + FOOTER
