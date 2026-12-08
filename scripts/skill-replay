@@ -40,7 +40,8 @@ carry each run's verdict, its observed action and the guide lines it found
 unclear, never a brief or a rubric. Agents never open the bank: a skill
 written against its graders passes them without getting better.
 
-  run <skill>   every admitted scenario of the skill on both arms. Exits 1
+  run <skill>   every admitted scenario of the skill on both arms (or one:
+                run <skill>/<scenario>). Exits 1
                 when the edit passes fewer runs than the control on any of
                 them, or a run never finished.
   admit <dir>   a drafted scenario on both arms. Moves it into the bank only
@@ -291,7 +292,7 @@ def replay_both(repo: Path, scenario: Path, config: dict[str, str], control: str
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=("run", "admit"))
-    parser.add_argument("target", help="a skill name for run, a drafted scenario directory for admit")
+    parser.add_argument("target", help="a skill or <skill>/<scenario> for run, a drafted scenario directory for admit")
     parser.add_argument("--control", default="origin/main")
     parser.add_argument("--runs", type=int, default=2)
     parser.add_argument("--model")
@@ -300,7 +301,7 @@ def main() -> None:
     bank = repo / "tests" / "skills" / "replay"
 
     if args.command == "run":
-        scenarios = sorted(p.parent for p in (bank / args.target).glob("*/scenario.toml"))
+        scenarios = sorted(p.parent for p in (bank / args.target).glob("**/scenario.toml"))
         if not scenarios:
             sys.exit(f"no admitted scenarios for {args.target}: admit the one this edit answers")
         failed = []
