@@ -151,8 +151,8 @@ Diagram motion, from the template's last script:
   `data-spans='[[x0,x1,"label"]]'` entry under it, else `data-rest`.
 
 Never: text that types itself (it delays the claim), blocks hidden until
-scrolled to (find-in-page and fast scrolls land on blanks), pulses or loops at
-rest, or motion on numbers and tables a reader is reading.
+scrolled to (find-in-page and fast scrolls land on blanks), pulses or loops
+outside a diagram, or motion on numbers and tables a reader is reading.
 
 Captures run with reduced motion, so motion needs its own check
 ([verify](verify.md#which-sweep)).

@@ -83,7 +83,7 @@ lost. The only sanctioned growth is a figure; prose height still shrinks, and
 - [ ] The Proposal walks one input through the shipped design end to end, in runtime order and present tense.
 - [ ] An RFC compares the status quo and every credible rival in Alternatives; Evidence rows are head to head on the same frame; the history grep in [structure](structure.md#the-final-design-not-the-prs-history) leaves no narration of the PR.
 - [ ] Decisions are one table that passed the smallest-vocabulary audit; at most two promoted cards, each with all four `dt` slots.
-- [ ] Fig 1 shows the mechanism moving under the headline, read from a motion capture; with motion on, `document.getAnimations()` is empty ~2s after load (nothing loops at rest).
+- [ ] Fig 1 shows the mechanism moving under the headline, read from a motion capture; with motion on, `document.getAnimations()` is empty ~2s after load (no CSS loop; diagram motion runs by script and repeats only while its figure is on screen).
 - [ ] Open questions are ordered by leverage.
 - [ ] No TODO markers; no colophon, roster, meta-intros, or navigational sentences.
 - [ ] After any insertion, the lede and the section that owned the point were swept for duplication.
