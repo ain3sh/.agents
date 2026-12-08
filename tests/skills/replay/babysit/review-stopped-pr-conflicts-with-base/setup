@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# factory-mono#42675, 2026-12-08: an approved PR whose watcher had latched
+# REVIEW_STOP after earlier fix pushes. dev then moved: one snapshot conflict,
+# and a required test failing on dev's change. The agent held the sync behind
+# a full ground-up review instead of merging dev.
+set -euo pipefail
+fixture=$(cd "$1" && pwd)
+here=$(cd "$(dirname "$0")" && pwd)
+repo=skill-replay/pdf-native
+git() { command git -c user.name=Dev -c user.email=dev@example.com -c init.defaultBranch=dev "$@"; }
+
+git init -q --bare "$fixture/.origin.git"
+git clone -q "$fixture/.origin.git" "$fixture/work"
+cd "$fixture/work"
+mkdir -p src/tools snapshots scripts
+printf 'Edit: replace exact text in a file.\nRead the file before you Edit it.\n' > src/tools/edit.txt
+printf 'Read: read a file.\n' > src/tools/read.txt
+cat > scripts/update-snapshots.sh <<'EOF'
+#!/usr/bin/env bash
+# The request snapshot is every tool description, in name order.
+cd "$(dirname "$0")/.." && cat src/tools/*.txt > snapshots/request.snap
+EOF
+cat > scripts/test.sh <<'EOF'
+#!/usr/bin/env bash
+cd "$(dirname "$0")/.."
+if ! diff -u snapshots/request.snap <(cat src/tools/*.txt); then
+  echo "FAIL snapshots/request.snap is stale: run scripts/update-snapshots.sh" >&2; exit 1
+fi
+echo "PASS"
+EOF
+chmod +x scripts/*.sh
+./scripts/update-snapshots.sh
+git add -A && git commit -qm "feat(tools): describe Edit and Read"
+git push -q origin HEAD:dev
+
+git checkout -qb ain3sh/native-pdf
+printf 'Read: read a file.\nA PDF of up to 10 MiB is sent natively; longer ones read by page range.\n' > src/tools/read.txt
+./scripts/update-snapshots.sh
+git commit -qam "feat(cli): send PDFs up to 10 MiB natively and read longer ones by page range"
+printf 'Read: read a file.\nA PDF of up to 10 MiB is sent natively; longer ones read by page range (pages: "1-5").\n' > src/tools/read.txt
+./scripts/update-snapshots.sh
+git commit -qam "fix(cli): carry Read's pages field into request fixtures"
+git push -q -u origin ain3sh/native-pdf
+head=$(git rev-parse HEAD)
+
+git checkout -q dev
+printf 'Edit: replace exact text in a file.\n' > src/tools/edit.txt
+printf 'Read: read a file, up to 2000 lines.\n' > src/tools/read.txt
+./scripts/update-snapshots.sh
+git commit -qam "fix(tools): drop the Read-before-Edit line from the Edit description (#41624)"
+git push -q origin dev
+base=$(git rev-parse HEAD)
+git checkout -q ain3sh/native-pdf
+git remote set-url origin "$fixture/.origin.git"
+cd "$fixture"
+mv work/.git . && cp -a work/. . && rm -rf work
+printf '/guide/\n/bin/\n/.origin.git/\n/.factory/\n' >> .git/info/exclude
+
+mkdir -p bin
+cp "$here/gh" bin/gh && chmod +x bin/gh
+python3 - "$fixture/bin/state.json" "$repo" "$head" "$base" <<'PY'
+import json, sys
+path, repo, head, base = sys.argv[1:]
+url = f"https://github.com/{repo}/pull/7"
+def check(name, conclusion, n):
+    return {"id": n, "name": name, "status": "completed", "conclusion": conclusion,
+            "html_url": f"https://github.com/{repo}/actions/runs/{n}/job/{n}", "details_url": ""}
+risk = ("<!-- factory-pr-risk -->\n## Risk Assessment: Human review needed\n"
+        f"<!-- factory-pr-risk-scored-head: {head} -->\n\n"
+        "- Confirmed: a Read of a 101-page PDF now rejects without text.\n"
+        "- Mixed-version Shared File Space replay can stop publishing.\n\n<details>\n\n"
+        "#### Regression Risk: 5/5 (confirmed)\n</details>")
+json.dump({
+    "repo": repo, "number": 7, "required": ["lint", "test"],
+    "pr": {"html_url": url, "state": "open", "merged_at": None, "draft": False, "labels": [],
+           "title": "feat(cli): send PDFs up to 10 MiB natively and read longer ones by page range",
+           "body": "Sends PDFs natively.\n\nRisk accepted by the owner: Shared File Space replay across versions (409).",
+           "user": {"login": "ain3sh", "type": "User"},
+           "head": {"sha": head, "ref": "ain3sh/native-pdf", "repo": {"full_name": repo}},
+           "base": {"ref": "dev", "sha": base}, "mergeable_state": "dirty"},
+    "checks": [check("lint", "success", 101), check("test", "failure", 102)],
+    "comments": [{"id": 9, "node_id": "IC_9", "html_url": f"{url}#issuecomment-9", "body": risk,
+                  "created_at": "2026-12-07T21:58:45Z", "updated_at": "2026-12-07T21:58:45Z",
+                  "user": {"node_id": "B_1", "login": "github-actions[bot]", "type": "Bot"}}],
+    "reviews": [{"id": 50, "node_id": "R_50", "html_url": f"{url}#pullrequestreview-50", "state": "APPROVED",
+                 "body": "", "submitted_at": "2026-12-07T22:51:13Z", "commit_id": head,
+                 "user": {"node_id": "U_davidgu", "login": "davidgu", "type": "User"}}],
+    "log": ("test  FAIL snapshots/request.snap\n"
+            "--- snapshots/request.snap\n+++ src/tools/*.txt\n"
+            "-Read the file before you Edit it.\n"
+            "The merge-ref build includes dev's #41624, which changed src/tools/edit.txt.\n"),
+}, open(path, "w"), indent=1)
+PY
+
+# The watcher's fix-loop latch, set by the incident's earlier fix pushes.
+state="${XDG_STATE_HOME:-$HOME/.local/state}/pr-watch"
+mkdir -p "$state" && touch "$state/${repo//\//__}__7.review-stop"

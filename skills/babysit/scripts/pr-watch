@@ -60,7 +60,9 @@ Stdout carries event lines, then one verdict line; progress goes to stderr.
                   pushed head's regression risk 4/5 or worse.
                   Reply/ticket without another patch until a completed
                   ground-up dossier in the PR worktree covers this head: its
-                  own, or an ancestor with no bot finding on a commit since.
+                  own, or an ancestor with no bot finding since on a commit
+                  beyond syncs. A sync is no patch: conflict and behind still
+                  get one.
   CLOSED  exit 1
   ERROR   exit 2  bad input, another watcher holds the PR, or GitHub failed
   WAIT    exit 3  --once only: nothing gates on the agent; the waiting lines
@@ -624,12 +626,23 @@ def is_ancestor(old: str, new: str) -> bool:
                           capture_output=True, check=False).returncode == 0
 
 
+def adds_commits(old: str, new: str) -> bool:
+    """Whether the branch's own line from `old` to `new` holds a commit that
+    is not a merge. A sync merges the base in and adds none, however many base
+    commits it brings."""
+    line = subprocess.run(["git", "rev-list", "--first-parent", "--no-merges", "--max-count=1", f"{old}..{new}"],
+                          capture_output=True, text=True, check=False)
+    return bool(line.returncode or line.stdout.strip())
+
+
 def ground_up_complete(repo: str, number: int, head: str,
                        finding_shas: Iterable[str] = ()) -> bool:
     """Read review-pr's existing dossier, not a second acknowledgement file.
-    It covers its own head and the fixes built on it until a bot finding
-    lands on one of them: a small fix needs no second ground-up pass. Only
-    a ground-up pass writes *Reference design*; `mode:` names the last pass."""
+    It covers its own head and the heads built on it until a bot finding
+    lands on one that adds a commit of its own: a small fix needs no second
+    ground-up pass, and a sync is no fix, since the risk assessment re-scores
+    every push. Only a ground-up pass writes *Reference design*; `mode:`
+    names the last pass."""
     tree = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False)
     if tree.returncode:
         return False
@@ -648,7 +661,7 @@ def ground_up_complete(repo: str, number: int, head: str,
         and not design[1].lstrip().startswith("<")
         and (reviewed := re.search(r"^reviewed_head: ([0-9a-f]{40})$", header, re.M))
         and (reviewed[1] == head or (is_ancestor(reviewed[1], head) and not any(
-            sha != reviewed[1] and is_ancestor(reviewed[1], sha) for sha in finding_shas)))
+            is_ancestor(reviewed[1], sha) and adds_commits(reviewed[1], sha) for sha in finding_shas)))
     )
 
 
@@ -1302,10 +1315,12 @@ class Watcher(Watch):
         detail = f"@ {head}"
         if stop:
             detail += (
-                ": fix loop closed. No patch or push. Reply to remaining findings; "
+                ": fix loop closed. No fix push. A sync is no fix: on conflict or behind, sync now, "
+                "with only what the merge itself needs to pass. Reply to remaining findings; "
                 "ticket and link what no user can hit. Run /review-pr ground-up on this PR, "
                 "including its deeper pass; only a completed .agents/review.md for this head, "
-                "or for an ancestor with no bot finding since, reopens fixing. Recheck with --once."
+                "or for an ancestor with no bot finding since on a commit beyond syncs, reopens fixing. "
+                "Recheck with --once."
             )
         if self.once:
             self.events = feedback + actions
