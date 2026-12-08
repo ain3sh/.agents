@@ -65,7 +65,7 @@ A reread shows the text is clear, not that an agent acts on it. Replay whenever 
 
 | Goal | Command |
 |---|---|
-| Replay the skill's held-out scenarios on the old revision and on your edit | `~/.agents/scripts/skill-replay run <skill>` |
+| Replay the skill's held-out scenarios on the old revision and on your edit | `~/.agents/scripts/skill-replay run <skill>`; `AGENTS.md` replays the same way |
 | Add the scenario this session surfaced | Draft it outside the bank as `skill-replay --help` describes, then `skill-replay admit <dir>` |
 
 - Never open `tests/skills/replay/`: its scenarios are held out, and a skill written against its graders passes them without getting better. The runner reports each run's verdict, its observed action, and the guide lines it found unclear; those lines are the next edit.

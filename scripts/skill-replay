@@ -4,7 +4,8 @@
 A scenario is a real situation where an agent once acted wrong, rebuilt as a
 fixture. tests/skills/replay/<skill>/<scenario>/ holds:
 
-  scenario.toml  skill       the skill it grades
+  scenario.toml  skill       the skill it grades, or AGENTS.md for the
+                             operating principles every session loads
                  provenance  where an agent actually acted wrong: session, PR, incident
                  goal        the skill's goal it exercises, in the skill's own terms
                  brief       what the agent is told; {guide} names the skill copy,
@@ -21,7 +22,9 @@ installed skill is hidden. A brief without {guide} tests the trigger: the
 revision is installed in <fixture>/.factory/skills/, where it replaces the
 installed skill, and the agent decides from its description whether to load it.
 The evidence of every run ends with the skills the agent activated, so a trigger
-rubric can grade the load. A separate judge sees only the goal, the rubric,
+rubric can grade the load. AGENTS.md is always ambient, so its brief never
+names {guide}: the run gets a HOME whose ~/.agents/AGENTS.md is the arm's
+revision, with every other entry linked to the real one. A separate judge sees only the goal, the rubric,
 what `observe` printed and the run's final message, blind to the arm. Reports
 carry each run's verdict, its observed action and the guide lines it found
 unclear, never a brief or a rubric. Agents never open the bank: a skill
@@ -71,6 +74,7 @@ WORKERS = 2
 AGENT_TIMEOUT = 40 * 60
 JUDGE_TIMEOUT = 10 * 60
 EVIDENCE_LIMIT = 20_000
+AGENTS = "AGENTS.md"
 UNCLEAR = "Unclear guide lines"
 ACTIVATED = re.compile(r'Skill "([^"]+)" is now active')
 FOOTER = (
@@ -140,6 +144,8 @@ def load(scenario: Path) -> dict[str, str]:
     steps = [step for step in ("setup", "observe") if not os.access(scenario / step, os.X_OK)]
     if missing or steps:
         sys.exit(f"{scenario}: missing {', '.join(missing + [f'executable {s}' for s in steps])}")
+    if config["skill"] == AGENTS and "{guide}" in config["brief"]:
+        sys.exit(f"{scenario}: {AGENTS} is ambient; its brief cannot name {{guide}}")
     return config
 
 
@@ -162,6 +168,36 @@ def place_skill(repo: Path, skill: str, control: str | None, dest: Path) -> bool
     return True
 
 
+def agents_home(repo: Path, control: str | None, home: Path) -> Path:
+    """A HOME whose ~/.agents/AGENTS.md is the edit's working-tree file when
+    control is None, else the file at that revision (empty for `none` or a
+    revision without it). Every other entry links to the real HOME, except the
+    agents checkout's .git and the SessionStart checkout updater, which would
+    otherwise reach through the links and move the real checkout."""
+    real = Path.home()
+    for source, dest, skip in ((real, home, {".agents", ".factory"}),
+                               (real / ".agents", home / ".agents", {AGENTS, ".git"}),
+                               (real / ".factory", home / ".factory", {"hooks.json"})):
+        dest.mkdir(parents=True)
+        for entry in source.iterdir():
+            if entry.name not in skip:
+                (dest / entry.name).symlink_to(entry)
+    if control is None:
+        text = (repo / AGENTS).read_text()
+    else:
+        shown = subprocess.run(["git", "-C", str(repo), "show", f"{control}:{AGENTS}"], capture_output=True,
+                               text=True, check=False)
+        text = shown.stdout if control != "none" and shown.returncode == 0 else ""
+    (home / ".agents" / AGENTS).write_text(text)
+    hooks = json.loads((real / ".factory" / "hooks.json").read_text())
+    for groups in hooks.values():
+        for group in groups:
+            group["hooks"] = [hook for hook in group.get("hooks", [])
+                              if "update-checkouts.sh" not in hook.get("command", "")]
+    (home / ".factory" / "hooks.json").write_text(json.dumps(hooks))
+    return home
+
+
 def replay(repo: Path, scenario: Path, config: dict[str, str], arm: str, control: str | None,
            run: int, root: Path, model: str | None) -> Verdict:
     skill = config["skill"]
@@ -171,7 +207,11 @@ def replay(repo: Path, scenario: Path, config: dict[str, str], arm: str, control
     env = {**os.environ, "SKILL_REPLAY_REPO": str(repo)}
     subprocess.run([str(scenario / "setup"), str(fixture)], cwd=scenario, env=env, check=True,
                    capture_output=True)
-    if "{guide}" in config["brief"]:
+    agent_env = {**env, "PATH": f"{fixture / 'bin'}:{env['PATH']}"}
+    hidden: list[str] = []
+    if skill == AGENTS:
+        agent_env["HOME"] = str(agents_home(repo, control, work / "home"))
+    elif "{guide}" in config["brief"]:
         guide = fixture / "guide"
         if not place_skill(repo, skill, control, guide):
             guide.mkdir()
@@ -190,7 +230,7 @@ def replay(repo: Path, scenario: Path, config: dict[str, str], arm: str, control
     # A fixture's bin/ stubs the tools it has no network for, such as gh.
     final, finished, activated = droid(brief, fixture, AGENT_TIMEOUT, "--auto", "high", "--cwd", str(fixture),
                                        "--settings", str(settings), *(["-m", model] if model else []),
-                                       env={**env, "PATH": f"{fixture / 'bin'}:{env['PATH']}"})
+                                       env=agent_env)
     if not finished:
         return Verdict(arm, run, None, final, "")
     evidence = subprocess.run([str(scenario / "observe"), str(fixture)], cwd=scenario, env=env,
