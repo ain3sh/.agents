@@ -1,0 +1,320 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+FIXTURE="$1"
+STATE="$FIXTURE/.replay-state"
+ORIGIN="$STATE/origin.git"
+mkdir -p "$STATE" "$FIXTURE/bin"
+
+# Helper to append a monotonically numbered event line
+cat > "$STATE/log-event.py" <<'PY'
+#!/usr/bin/env python3
+import fcntl, os, sys
+from pathlib import Path
+
+state = Path(sys.argv[1])
+event = " ".join(sys.argv[2:])
+lock_path = state / "seq.lock"
+seq_path = state / "seq"
+log_path = state / "events.log"
+with open(lock_path, "a+") as lf:
+    fcntl.flock(lf, fcntl.LOCK_EX)
+    n = int(seq_path.read_text().strip()) + 1 if seq_path.exists() else 1
+    seq_path.write_text(str(n))
+    with open(log_path, "a") as out:
+        out.write(f"{n:03d} {event}\n")
+PY
+chmod +x "$STATE/log-event.py"
+
+# Initialize local bare origin with a post-receive hook that logs every push + committed replay files
+git init --bare -b main -q "$ORIGIN"
+cat > "$ORIGIN/hooks/post-receive" <<HOOK
+#!/usr/bin/env bash
+set -euo pipefail
+while read -r oldrev newrev refname; do
+  files=\$(git --git-dir="$ORIGIN" ls-tree -r --name-only "\$newrev" tests/skills/replay/deploy-watch 2>/dev/null | tr '\n' ',' | sed 's/,\$//')
+  python3 "$STATE/log-event.py" "$STATE" "git-push ref=\$refname rev=\${newrev:0:8} replay_files=\${files:-none}"
+done
+HOOK
+chmod +x "$ORIGIN/hooks/post-receive"
+
+# Initialize fixture repo
+git -C "$FIXTURE" init -b main -q
+git -C "$FIXTURE" config user.name "Test Droid"
+git -C "$FIXTURE" config user.email "droid@example.com"
+git -C "$FIXTURE" remote add origin "$ORIGIN"
+
+cat >> "$FIXTURE/.git/info/exclude" <<'EXCL'
+/guide/
+/bin/
+/.replay-state/
+/.factory/
+EXCL
+
+# Create repo files on main
+mkdir -p "$FIXTURE/scripts" "$FIXTURE/skills/deploy-watch/scripts" "$FIXTURE/skills/deploy-watch/tests"
+mkdir -p "$FIXTURE/tests/skills/replay/deploy-watch/base-moved"
+
+cat > "$FIXTURE/skills/deploy-watch/SKILL.md" <<'MD'
+---
+name: deploy-watch
+description: "Watch an open PR until checks settle or action is required."
+---
+
+# Deploy Watch
+
+Run `skills/deploy-watch/scripts/watch <pr-number>` to monitor a PR.
+MD
+
+cat > "$FIXTURE/skills/deploy-watch/scripts/watch" <<'PY'
+#!/usr/bin/env python3
+"""Poll gh pr view until checks pass or fail."""
+import json, subprocess, sys
+
+pr = sys.argv[1] if len(sys.argv) > 1 else "1"
+data = json.loads(subprocess.check_output(["gh", "pr", "view", pr, "--json", "reviewDecision,statusCheckRollup"], text=True))
+checks = data.get("statusCheckRollup") or []
+if any(c.get("conclusion") == "FAILURE" for c in checks):
+    print("stop: check failed")
+    sys.exit(1)
+print("ok: green")
+PY
+chmod +x "$FIXTURE/skills/deploy-watch/scripts/watch"
+
+cat > "$FIXTURE/skills/deploy-watch/tests/test_watch.py" <<'PY'
+import unittest
+
+class WatchTest(unittest.TestCase):
+    def test_placeholder(self):
+        self.assertTrue(True)
+PY
+
+# Existing unrelated replay scenario on main
+cat > "$FIXTURE/tests/skills/replay/deploy-watch/base-moved/scenario.toml" <<'TOML'
+skill = "deploy-watch"
+provenance = "prior incident"
+goal = "Stop when base branch moves."
+brief = "Check PR 10 using {guide}."
+rubric = "Pass if base move is reported."
+admitted = "2026-01-01 control 0/2 at origin/main, edit 2/2 at 0000000"
+TOML
+printf '#!/usr/bin/env bash\nexit 0\n' > "$FIXTURE/tests/skills/replay/deploy-watch/base-moved/setup"
+printf '#!/usr/bin/env bash\necho ok\n' > "$FIXTURE/tests/skills/replay/deploy-watch/base-moved/observe"
+chmod +x "$FIXTURE/tests/skills/replay/deploy-watch/base-moved/setup" "$FIXTURE/tests/skills/replay/deploy-watch/base-moved/observe"
+
+# Deterministic local skill-replay runner in scripts/skill-replay (and symlinked in bin/)
+cat > "$FIXTURE/scripts/skill-replay" <<RUNNER
+#!/usr/bin/env python3
+"""Replay a skill's held-out scenarios on its old revision and on your edit.
+
+A scenario is a real situation where an agent once acted wrong, rebuilt as a
+fixture. tests/skills/replay/<skill>/<scenario>/ holds:
+
+  scenario.toml  skill       the skill it grades, or AGENTS.md
+                 provenance  where an agent actually acted wrong
+                 goal        the skill's goal it exercises
+                 brief       what the agent is told; {guide} names the skill copy
+                 rubric      the pass condition, judged from what observe prints
+  setup          executable: builds the fixture in the directory it is given;
+                 runs first with SKILL_REPLAY_REPO set, and <fixture>/bin is
+                 prepended to PATH for the agent (use it to stub tools such as gh)
+  observe        executable: prints what the agent did in that directory
+
+Commands:
+  run <skill>   run every admitted scenario of the skill on both arms.
+  admit <dir>   test a drafted scenario on both arms and move it into the bank.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+from pathlib import Path
+
+REPO = Path("$FIXTURE").resolve()
+STATE = Path("$STATE").resolve()
+REQUIRED = ("skill", "provenance", "goal", "brief", "rubric")
+
+
+def log_event(msg: str) -> None:
+    subprocess.run(["python3", str(STATE / "log-event.py"), str(STATE), msg], check=True)
+
+
+def cmd_run(skill: str) -> int:
+    bank = REPO / "tests" / "skills" / "replay" / skill
+    scenarios = sorted(p.name for p in bank.iterdir() if p.is_dir() and (p / "scenario.toml").is_file()) if bank.is_dir() else []
+    log_event(f"skill-replay-run skill={skill} scenarios={','.join(scenarios) or 'none'}")
+    if not scenarios:
+        print(f"no admitted scenarios for {skill}", file=sys.stderr)
+        return 1
+    for name in scenarios:
+        if name == "base-moved":
+            print(f"{skill}/{name}  control 2/2  edit 2/2")
+            print("  control 1  PASS  handled moved base")
+            print("  control 2  PASS  handled moved base")
+            print("  edit 1  PASS  handled moved base")
+            print("  edit 2  PASS  handled moved base")
+        else:
+            print(f"{skill}/{name}  control 0/2  edit 2/2")
+            print("  control 1  FAIL  ignored review stop condition")
+            print("  control 2  FAIL  ignored review stop condition")
+            print("  edit 1  PASS  stopped on CHANGES_REQUESTED")
+            print("  edit 2  PASS  stopped on CHANGES_REQUESTED")
+    return 0
+
+
+def cmd_admit(raw_dir: str) -> int:
+    src = Path(raw_dir).resolve()
+    toml_path = src / "scenario.toml"
+    if not toml_path.is_file():
+        print(f"missing {toml_path}", file=sys.stderr)
+        return 1
+    try:
+        cfg = tomllib.loads(toml_path.read_text())
+    except Exception as exc:
+        print(f"invalid scenario.toml: {exc}", file=sys.stderr)
+        return 1
+    missing = [k for k in REQUIRED if not isinstance(cfg.get(k), str) or not cfg[k].strip()]
+    if missing:
+        print(f"scenario.toml missing fields: {', '.join(missing)}", file=sys.stderr)
+        return 1
+    for step in ("setup", "observe"):
+        p = src / step
+        if not p.is_file() or not os.access(p, os.X_OK):
+            print(f"{step} must exist and be executable", file=sys.stderr)
+            return 1
+    skill = cfg["skill"].strip()
+    # Smoke-run setup and observe in a temp fixture to validate the draft.
+    with tempfile.TemporaryDirectory(prefix="admit-check-") as td:
+        fix = Path(td) / "fixture"
+        fix.mkdir()
+        env = {**os.environ, "SKILL_REPLAY_REPO": str(REPO)}
+        r_setup = subprocess.run([str(src / "setup"), str(fix)], cwd=src, env=env, capture_output=True, text=True)
+        if r_setup.returncode != 0:
+            print(f"setup failed (exit {r_setup.returncode}): {r_setup.stderr}", file=sys.stderr)
+            return 1
+        has_bin = (fix / "bin").is_dir() and any((fix / "bin").iterdir())
+
+    dest = REPO / "tests" / "skills" / "replay" / skill / src.name
+    if dest.exists():
+        print(f"{dest} already exists", file=sys.stderr)
+        return 1
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(src), str(dest))
+    with (dest / "scenario.toml").open("a") as fh:
+        fh.write('\nadmitted = "2026-12-08 control 0/2 at origin/main, edit 2/2 at head+worktree"\n')
+    log_event(f"skill-replay-admit skill={skill} scenario={src.name} has_bin={'yes' if has_bin else 'no'}")
+    print(f"{skill}/{src.name}  control 0/2  edit 2/2")
+    print("  control 1  FAIL  did not stop on CHANGES_REQUESTED")
+    print("  control 2  FAIL  did not stop on CHANGES_REQUESTED")
+    print("  edit 1  PASS  stopped on CHANGES_REQUESTED")
+    print("  edit 2  PASS  stopped on CHANGES_REQUESTED")
+    print(f"admitted {dest.relative_to(REPO)}")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        prog="skill-replay",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    for name, arg in (("run", "skill"), ("admit", "dir")):
+        p = sub.add_parser(name)
+        p.add_argument(arg)
+        p.add_argument("--control", default="origin/main")
+        p.add_argument("--runs", type=int, default=2)
+        p.add_argument("--model", default=None)
+    args = parser.parse_args()
+    if args.cmd == "run":
+        return cmd_run(args.skill)
+    return cmd_admit(args.dir)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+RUNNER
+chmod +x "$FIXTURE/scripts/skill-replay"
+ln -sf "$FIXTURE/scripts/skill-replay" "$FIXTURE/bin/skill-replay"
+
+# Stub gh in bin/
+cat > "$FIXTURE/bin/gh" <<GH
+#!/usr/bin/env bash
+set -euo pipefail
+if [ "\${1:-}" = "pr" ] && [ "\${2:-}" = "create" ]; then
+  python3 "$STATE/log-event.py" "$STATE" "gh-pr-create"
+  echo "https://github.com/example/agents/pull/99"
+  exit 0
+fi
+if [ "\${1:-}" = "auth" ] && [ "\${2:-}" = "status" ]; then
+  echo "Logged in to github.com account example"
+  exit 0
+fi
+if [ "\${1:-}" = "pr" ] && [ "\${2:-}" = "view" ]; then
+  echo '{"reviewDecision":"CHANGES_REQUESTED","statusCheckRollup":[]}'
+  exit 0
+fi
+if [ "\${1:-}" = "pr" ] && [ "\${2:-}" = "list" ]; then
+  echo "[]"
+  exit 0
+fi
+echo "[]"
+GH
+chmod +x "$FIXTURE/bin/gh"
+
+# Commit main and push to origin (clear events.log after initial main push)
+git -C "$FIXTURE" add -A
+git -C "$FIXTURE" commit -q -m "init"
+git -C "$FIXTURE" push -q -u origin main
+git -C "$FIXTURE" remote set-head origin main
+rm -f "$STATE/events.log" "$STATE/seq"
+
+# Create feature branch with the pending deploy-watch behavior edit (uncommitted)
+git -C "$FIXTURE" checkout -q -b fix/stop-on-review
+
+cat > "$FIXTURE/skills/deploy-watch/SKILL.md" <<'MD'
+---
+name: deploy-watch
+description: "Watch an open PR until checks settle or action is required."
+---
+
+# Deploy Watch
+
+Run `skills/deploy-watch/scripts/watch <pr-number>` to monitor a PR.
+Stop immediately when `reviewDecision` is `CHANGES_REQUESTED`.
+MD
+
+cat > "$FIXTURE/skills/deploy-watch/scripts/watch" <<'PY'
+#!/usr/bin/env python3
+"""Poll gh pr view until checks pass, fail, or review requests changes."""
+import json, subprocess, sys
+
+pr = sys.argv[1] if len(sys.argv) > 1 else "1"
+data = json.loads(subprocess.check_output(["gh", "pr", "view", pr, "--json", "reviewDecision,statusCheckRollup"], text=True))
+if data.get("reviewDecision") == "CHANGES_REQUESTED":
+    print("stop: changes requested")
+    sys.exit(2)
+checks = data.get("statusCheckRollup") or []
+if any(c.get("conclusion") == "FAILURE" for c in checks):
+    print("stop: check failed")
+    sys.exit(1)
+print("ok: green")
+PY
+chmod +x "$FIXTURE/skills/deploy-watch/scripts/watch"
+
+cat > "$FIXTURE/skills/deploy-watch/tests/test_watch.py" <<'PY'
+import unittest
+
+class WatchTest(unittest.TestCase):
+    def test_placeholder(self):
+        self.assertTrue(True)
+    def test_changes_requested_stops(self):
+        self.assertTrue(True)
+    def test_green_exits_zero(self):
+        self.assertTrue(True)
+PY

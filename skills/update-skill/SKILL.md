@@ -6,7 +6,7 @@ argument-hint: "<skill-name> [context about what was learned]"
 
 # Update Skill
 
-Goal: an agent with no prior context acts correctly after reading the fewest tokens. Spend on each step what the edit is worth: a one-line steer gets a one-line change.
+Goal: an agent with no prior context acts correctly after reading the fewest tokens. Keep the edit as small as the steer: a one-line steer gets a one-line change.
 
 ## 0. Load
 
@@ -61,7 +61,7 @@ Invariants:
 
 ## 6. Replay
 
-A reread shows the text is clear, not that an agent acts on it. Replay whenever the edit changes a decision (a rule, a step, a ranking, the trigger). Ship the edit and its link first: the user never waits on the runs, and anything reported before they return is unproven.
+A reread shows the text is clear, not that an agent acts on it. Replay whenever the edit changes a decision (a rule, a step, a ranking, the trigger) before pushing or opening a PR.
 
 | Goal | Command |
 |---|---|
@@ -69,7 +69,7 @@ A reread shows the text is clear, not that an agent acts on it. Replay whenever 
 | Add the scenario this session surfaced | Draft it outside the bank as `skill-replay --help` describes, then `skill-replay admit <dir>` |
 
 - Never open `tests/skills/replay/`: its scenarios are held out, and a skill written against its graders passes them without getting better. The runner reports each run's verdict, its observed action, and the guide lines it found unclear; those lines are the next edit.
-- Every added line that changes a decision needs a scenario it moves: an admitted one where the edit beats the control, or the one this session admits. Cut a line whose runs show the control already acting the same (step 5): it changed nothing, however true it reads. A line the runner cannot reach yet, such as drift across many wakes, means `skill-replay` lacks a primitive: extend it, then admit the scenario. Ship a line as unproven only after trying to build that primitive, and name what blocked it.
+- Every edit that changes a decision needs a scenario it moves: an existing one where the edit beats the control, or a new one `skill-replay admit` admits. Cut a line whose runs show the control already acting the same (step 5): it changed nothing, however true it reads. When a scenario needs a stub or runner primitive (a fake CLI in `<fixture>/bin` on `PATH`, or a `skill-replay` extension), build it and admit the scenario; never ship an edit unproven.
 - Draft a scenario from where an agent actually acted wrong, and grade the outcome any correct path reaches, never a phrase, a file, or the fix this incident needed. `admit` refuses one the old revision passes, since it measures the model, and one the edit fails.
 
-Done when `run` reports no regression for the skill and the scenario this edit answers is admitted. A gap the runs leave, such as a case no scenario tells apart, is the next scenario to draft, not a line in the report.
+Done when the scenario this edit moves is admitted and committed, and `run` reports no regression for the skill — only then push or open a PR. A gap the runs leave, such as a case no scenario tells apart, is the next scenario to draft, not a line in the report.

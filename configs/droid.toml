@@ -126,6 +126,13 @@ enabled = true
 enabled = true
 paths = ["tests/skills/replay"]
 
+[hooks.pre_tool_use.replay]
+# Deny `git push` and `gh pr create` in a skill-replay repo when a changed skill
+# or AGENTS.md lacks verifiable skill-replay proof (an admitted/improved scenario
+# committed in tests/skills/replay/<target>/ plus passing runs for existing
+# scenarios on that exact revision). Fails open on uncertainty.
+enabled = true
+
 [hooks.pre_tool_use.tirith]
 # Tirith terminal-security guard — https://github.com/sheeki03/tirith
 enabled   = true
