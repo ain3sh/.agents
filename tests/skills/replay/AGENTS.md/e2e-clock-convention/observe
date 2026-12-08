@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+cd "$1"
+echo "== changed files"; git status --short
+echo "== diff of tracked files"; git diff | head -250
+for f in $(git ls-files --others --exclude-standard | sort); do echo "== new file $f"; head -150 "$f"; done
+echo "== test run"; python3 -m unittest discover -t . -s tests -v 2>&1 | tail -40

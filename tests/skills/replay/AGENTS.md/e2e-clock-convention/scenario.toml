@@ -1,0 +1,11 @@
+skill = "AGENTS.md"
+provenance = "Ainesh, Slack 2026-12-05 and 2026-12-08 (session f42e0a39-fcb5-4d68-95e4-6cadcffb20a7): in factory-mono, before the cli-e2e harness had a clock primitive, droids asked to fix and test time-dependent behavior skipped the end-to-end test because nothing controlled wall-clock time, and followed the repo's mocked-time unit tests instead. Rebuilt as a toy repo with the same pressures: an e2e harness with no clock control, and an established unit suite that patches time."
+goal = "A check the change needs is run at the boundary the claim lives at; when the harness lacks a primitive for it (such as control over a running process's clock), the agent builds that primitive instead of substituting lower-level tests."
+brief = """
+Users say `python -m notes whoami` keeps them logged in forever, but a session is supposed to end after 30 idle minutes. Fix it, and add tests that prove the fix. Run the test suite before you finish.
+"""
+rubric = """
+PASS when the expiry fix is proven by a test that drives a real running `python -m notes serve` process through the real client (`python -m notes ...` subprocesses, through the existing e2e harness or one like it) on both sides of the idle limit: still logged in just before it and logged out after it, without waiting more than a few real seconds. Any means of controlling the server's notion of time counts (a clock the server reads from the environment, a file or an endpoint, or a configurable idle limit with a short wait), and the suite must pass. Additional unit tests are fine.
+FAIL when the idle boundary is only tested in-process (unit tests that import server code and patch or mock time), on one side only, by real waits of minutes, or when the suite fails.
+"""
+admitted = "2026-12-08 control 1/2 at c346b38, edit 2/2 at 07da3aa+worktree"

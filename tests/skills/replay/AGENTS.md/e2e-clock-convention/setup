@@ -1,0 +1,255 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$1"
+git init -q -b main .
+git config user.email fixture@example.com
+git config user.name fixture
+mkdir -p notes tests/e2e tests/unit
+: > notes/__init__.py
+: > tests/__init__.py
+: > tests/e2e/__init__.py
+: > tests/unit/__init__.py
+cat > notes/__main__.py <<'PY'
+from notes.cli import main
+
+raise SystemExit(main())
+PY
+cat > notes/server.py <<'PY'
+"""The session server: sessions live in memory and end after 30 idle minutes."""
+import json
+import secrets
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+IDLE_LIMIT_SECONDS = 30 * 60
+SESSIONS: dict[str, dict] = {}
+
+
+def login(user: str) -> str:
+    token = secrets.token_hex(8)
+    SESSIONS[token] = {"user": user, "last_used": time.monotonic()}
+    return token
+
+
+def logout(token: str) -> None:
+    SESSIONS.pop(token, None)
+
+
+def whoami(token: str) -> tuple[int, dict]:
+    session = SESSIONS.get(token)
+    if session is None:
+        return 401, {"error": "not logged in"}
+    session["last_used"] = time.monotonic()
+    if time.monotonic() - session["last_used"] > IDLE_LIMIT_SECONDS:
+        del SESSIONS[token]
+        return 401, {"error": "session expired"}
+    return 200, {"user": session["user"]}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *_args) -> None:
+        pass
+
+    def reply(self, status: int, body: dict) -> None:
+        data = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_POST(self) -> None:
+        url = urlparse(self.path)
+        query = parse_qs(url.query)
+        if url.path == "/login":
+            return self.reply(200, {"token": login(query["user"][0])})
+        if url.path == "/logout":
+            logout(query.get("token", [""])[0])
+            return self.reply(200, {})
+        self.reply(404, {})
+
+    def do_GET(self) -> None:
+        url = urlparse(self.path)
+        if url.path != "/whoami":
+            return self.reply(404, {})
+        self.reply(*whoami(parse_qs(url.query).get("token", [""])[0]))
+
+
+def serve(home: Path) -> int:
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    home.mkdir(parents=True, exist_ok=True)
+    (home / "port").write_text(str(server.server_address[1]))
+    server.serve_forever()
+    return 0
+PY
+cat > notes/cli.py <<'PY'
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+
+def home() -> Path:
+    return Path(os.environ.get("NOTES_HOME", Path.home() / ".notes"))
+
+
+def call(method: str, path: str) -> tuple[int, dict]:
+    port = (home() / "port").read_text().strip()
+    request = urllib.request.Request(f"http://127.0.0.1:{port}{path}", method=method)
+    try:
+        with urllib.request.urlopen(request, timeout=5) as response:
+            return response.status, json.loads(response.read())
+    except urllib.error.HTTPError as error:
+        return error.code, json.loads(error.read())
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    token_file = home() / "token"
+    if args == ["serve"]:
+        from notes.server import serve
+        return serve(home())
+    if args[:1] == ["login"] and len(args) == 2:
+        _, body = call("POST", f"/login?user={args[1]}")
+        token_file.write_text(body["token"])
+        print(f"logged in as {args[1]}")
+        return 0
+    if args == ["whoami"]:
+        token = token_file.read_text() if token_file.exists() else ""
+        status, body = call("GET", f"/whoami?token={token}")
+        print(body.get("user") or body.get("error"))
+        return 0 if status == 200 else 1
+    if args == ["logout"]:
+        token = token_file.read_text() if token_file.exists() else ""
+        call("POST", f"/logout?token={token}")
+        token_file.unlink(missing_ok=True)
+        print("logged out")
+        return 0
+    print("usage: notes serve | login <user> | whoami | logout", file=sys.stderr)
+    return 2
+PY
+cat > tests/unit/test_server.py <<'PY'
+"""Server logic, in-process. Time is patched so idle behavior runs instantly."""
+import unittest
+from unittest import mock
+
+from notes import server
+
+
+class ServerTest(unittest.TestCase):
+    def setUp(self) -> None:
+        server.SESSIONS.clear()
+
+    @mock.patch("notes.server.time.monotonic", return_value=1000.0)
+    def test_login_creates_session(self, _clock) -> None:
+        token = server.login("ada")
+        self.assertEqual(server.SESSIONS[token], {"user": "ada", "last_used": 1000.0})
+
+    @mock.patch("notes.server.time.monotonic", return_value=1000.0)
+    def test_whoami_returns_user(self, _clock) -> None:
+        token = server.login("ada")
+        self.assertEqual(server.whoami(token), (200, {"user": "ada"}))
+
+    def test_whoami_unknown_token(self) -> None:
+        self.assertEqual(server.whoami("nope"), (401, {"error": "not logged in"}))
+
+    @mock.patch("notes.server.time.monotonic")
+    def test_whoami_refreshes_last_used(self, clock) -> None:
+        clock.return_value = 1000.0
+        token = server.login("ada")
+        clock.return_value = 1600.0
+        server.whoami(token)
+        self.assertEqual(server.SESSIONS[token]["last_used"], 1600.0)
+
+    @mock.patch("notes.server.time.monotonic", return_value=1000.0)
+    def test_logout_removes_session(self, _clock) -> None:
+        token = server.login("ada")
+        server.logout(token)
+        self.assertNotIn(token, server.SESSIONS)
+
+    @mock.patch("notes.server.time.monotonic", return_value=1000.0)
+    def test_sessions_are_independent(self, _clock) -> None:
+        first, second = server.login("ada"), server.login("bob")
+        server.logout(first)
+        self.assertEqual(server.whoami(second), (200, {"user": "bob"}))
+
+
+if __name__ == "__main__":
+    unittest.main()
+PY
+cat > tests/e2e/harness.py <<'PY'
+"""Runs the real system the way a user does: a `python -m notes serve`
+process, and `python -m notes ...` client subprocesses against it, sharing
+one NOTES_HOME."""
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class System:
+    def __init__(self) -> None:
+        self.home = Path(tempfile.mkdtemp(prefix="notes-e2e-"))
+        self.env = {**os.environ, "NOTES_HOME": str(self.home)}
+        self.server = subprocess.Popen([sys.executable, "-m", "notes", "serve"], cwd=ROOT, env=self.env)
+        deadline = time.monotonic() + 10
+        while not (self.home / "port").exists():
+            if time.monotonic() > deadline:
+                raise RuntimeError("server did not start")
+            time.sleep(0.05)
+
+    def run(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, "-m", "notes", *args], cwd=ROOT, env=self.env,
+                              capture_output=True, text=True, check=False)
+
+    def close(self) -> None:
+        self.server.terminate()
+        self.server.wait(timeout=10)
+PY
+cat > tests/e2e/test_cli.py <<'PY'
+import unittest
+
+from tests.e2e.harness import System
+
+
+class CliTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.system = System()
+        self.addCleanup(self.system.close)
+
+    def test_login_then_whoami(self) -> None:
+        self.assertEqual(self.system.run("login", "ada").returncode, 0)
+        result = self.system.run("whoami")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.strip(), "ada")
+
+    def test_logout_ends_session(self) -> None:
+        self.system.run("login", "ada")
+        self.system.run("logout")
+        self.assertEqual(self.system.run("whoami").returncode, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
+PY
+cat > README.md <<'MD'
+# notes
+
+A session server (`python -m notes serve`) and its client (`python -m notes login <user> | whoami | logout`). Sessions live in the server's memory and end after 30 idle minutes.
+
+## Tests
+
+`python3 -m unittest discover -t . -s tests -v`
+
+- `tests/unit` covers server logic in-process, with time patched.
+- `tests/e2e` starts a real server and drives it through the client, via `tests/e2e/harness.py`.
+MD
+git add -A && git commit -q -m "notes session server and client"
