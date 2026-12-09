@@ -5,14 +5,14 @@ description: "Use when changing a fact, rule, or status that more than one modul
 
 # API Design
 
-A design is good when every real use case reads cleanly as a call site and each fact, decision, and secret has one owner. Four lenses judge it; a bad design lights up under several at once, and that convergence is the signal.
+A design is good when every real use case reads cleanly as a call site and each fact, decision, and secret has one owner. Two lenses judge it.
 
 ## Act
 
 | Goal | Action |
 |---|---|
 | Design an API or boundary | Write the real call sites with real data before any type or implementation. List every use case, failures and timeouts included, and split each into *what* (the pure rule), *who* (product, role), *when/where* (timing, concurrency, storage), and *how* (mechanism): the seams sit where those come apart. Change one thing at a time until every use case reads cleanly. |
-| Place a fix or feature | Find the module that owns the fact or decision (lenses 1 and 4) and change it there, so every caller gets the fix. A gap you cannot fix at the owner now gets named and filed against the owner, not patched in the caller that noticed it. |
+| Place a fix or feature | Find the module that owns the fact or decision (lenses 1 and 2) and change it there, so every caller gets the fix. A gap you cannot fix at the owner now gets named and filed against the owner, not patched in the caller that noticed it. |
 | Audit existing code | Pin a SHA, then fan out read-only workers (**orchestrate**) by lens, by module, or both. Let them overlap: convergence on one spot ranks it. Each worker tries to disprove each finding first (a guard, test, or comment that makes it intentional) and reports at most six. One strong pass drops false positives and groups the survivors into small refactors. Done when every finding cites file:line at the pinned SHA and survived disproof. |
 
 ## Lenses
@@ -20,9 +20,7 @@ A design is good when every real use case reads cleanly as a call site and each 
 | Lens | Test | Smell |
 |---|---|---|
 | 1. Single source of truth | If the inputs change later, should this value change too? Yes: derive it. No: it is a historical fact (the price on a past receipt), so store it. A private, rebuildable cache is fine. | A second copy free to disagree; one surface recomputing what another module stores. |
-| 2. Declarative replace | One owner holds the full state: set the whole value. Several concurrent writers: send idempotent deltas or events keyed by id. | Ordered insert and remove calls that a retry doubles or a crash half-applies. |
-| 3. Orthogonality | Does each independent axis get one named argument? | A sibling function per combination, a positional boolean tail, two concerns braided into one flag. |
-| 4. Encapsulation | Change the module's secret (storage, wire format, key layout, TTL, retry policy) and count the outside callers that must change. Each is a leak. | Callers that know the key layout; a module that hides nothing (a fake seam: delete it and call through). |
+| 2. Encapsulation | Change the module's secret (storage, wire format, key layout, TTL, retry policy) and count the outside callers that must change. Each is a leak. | Callers that know the key layout; a module that hides nothing (a fake seam: delete it and call through). |
 
 On a schema or contract's own vocabulary, illegal states included, lens 1 is **single-canon**'s grammar audit: load it there.
 

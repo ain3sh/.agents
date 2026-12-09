@@ -51,10 +51,13 @@ written against its graders passes them without getting better.
                 not work.
 
 Arms: the edit is the skill in this checkout's working tree; the control is the
-skill at --control (default origin/main; `none` is no guide, and a skill new at
-that revision has none). To seed a scenario for a rule already on main, use the
-revision before the fix that added it: the guide the incident ran on. `run <skill> --control none` passing on both arms means
-the scenario now measures the model: retire it.
+skill at --control (default origin/main; `none` has no skill, nor does a revision
+before the skill existed). A brief naming {guide} needs a control that has the skill,
+since an empty guide is not "no guide": prove a new skill with a trigger brief, and one
+rule of a skill with a control revision that lacks only that rule. To seed a scenario
+for a rule already on main, use the revision before the fix that added it: the guide
+the incident ran on. A trigger scenario that passes on both arms of
+`run <skill> --control none` measures the model: retire it.
 
 The rubric grades the outcome any correct path reaches, never a phrase, a file,
 or the fix one incident happened to need.
@@ -273,6 +276,12 @@ def replay(repo: Path, scenario: Path, config: dict[str, str], arm: str, control
 
 def replay_both(repo: Path, scenario: Path, config: dict[str, str], control: str, runs: int,
                 model: str | None) -> tuple[int, int, int]:
+    skill = config["skill"]
+    # A control told to follow an empty guide behaves unlike an agent with no guide at all, so its
+    # failures would credit the skill with what the empty guide caused.
+    if "{guide}" in config["brief"] and revision(repo, control, f"skills/{skill}/SKILL.md") is None:
+        sys.exit(f"{scenario}: {skill} is absent at {control}, so a brief naming {{guide}} would hand the control "
+                 "an empty guide; prove a new skill with a trigger brief, or a lens with a control that lacks only it")
     root = Path(tempfile.mkdtemp(prefix=f"skill-replay-{config['skill']}-"))
     arms = [("control", control), ("edit", None)]
     with ThreadPoolExecutor(WORKERS) as pool:
