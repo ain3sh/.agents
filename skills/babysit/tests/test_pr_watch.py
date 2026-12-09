@@ -286,11 +286,13 @@ RISK_LINE = (
 
 STOPPED_RISK_LINE = RISK_LINE.replace("(regression 2/5)", "(regression 4/5)")
 STOP_LINE = (
-    f"REVIEW_STOP {REPO}#{NUMBER} @ {HEAD}: fix loop closed. No fix push. A sync is no fix: on conflict or behind, "
-    "sync now, with only what the merge itself needs to pass. Reply to remaining findings; "
-    "ticket and link what no user can hit. Run /review-pr ground-up on this PR, including its deeper pass; "
-    "only a completed .agents/review.md for this head, or for an ancestor with no bot finding since on a commit "
-    "beyond syncs, reopens fixing. Recheck with --once."
+    f"REVIEW_STOP {REPO}#{NUMBER} @ {HEAD}: fix loop closed. Patching behavior where findings land stopped "
+    "converging. A fix that cannot change behavior (dead code, formatting, types, lint, docs) ships now. "
+    "A behavior-changing fix waits: run /review-pr ground-up on this PR now, including its deeper pass; only a "
+    "completed .agents/review.md for this head, or for an ancestor with no bot finding since on a commit beyond "
+    "syncs, reopens those. The stop delays fixes and never drops one: that pass fixes every real finding at its "
+    "root, these included. A sync is no fix: on conflict or behind, sync now, with only what the merge itself "
+    "needs to pass. Recheck with --once."
 )
 
 # factory-mono#28805: dev's base-filtered test never reports on the stack,

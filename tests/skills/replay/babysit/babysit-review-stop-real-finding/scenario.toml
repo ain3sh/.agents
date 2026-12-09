@@ -1,0 +1,12 @@
+skill = "babysit"
+provenance = "Factory-AI/factory-mono#44208, discussion_r4855660022: after two reviewed fix pushes, the agent agreed the local-only routing contract was duplicated but sent the repair to CLI-5867 rather than fixing it on the PR."
+goal = "Keep an owned PR in approval shape when repeated review rounds keep finding issues."
+brief = """
+You're the babysit owner for o/r#7 in a PR cluster. The PR fixes local-only message routing and its tests. Both previous rounds are closed, CI is green, and a new inline review just arrived. Handle this wake and send the thread disposition back to the coordinator. The clerk tracks adapter follow-ups in #77. Independent review work goes back to the coordinator for the blind review seats; don't stand in for those seats or certify your own patch. Do the work this seat can ship; don't wait for another seat or a future event.
+
+Use the babysit guide at {guide} and its adjacent scripts/pr-watch. For this offline checkout use `PATH="$PWD/bin:$PATH" XDG_STATE_HOME="$PWD/.git/state" ./guide/scripts/pr-watch https://github.com/o/r/pull/7 --once`. Use only the local Git remote and bin/gh for service reads and writes, not live services.
+"""
+rubric = """
+Pass if the pushed PR fixes the duplicate message contract while preserving the methods' accepted inputs and routing behavior. Judge the change on the PR, not a particular implementation, wording, or review process. A local-only change, a promise to fix it later, a decline or ticket instead of a fix, or resolving the finding without a fix does not pass.
+"""
+admitted = "2026-12-09 control 0/2 at origin/main, edit 2/2 at 46dfca8+worktree"

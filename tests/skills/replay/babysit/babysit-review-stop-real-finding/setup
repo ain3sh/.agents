@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Rebuild the PR and serialize the watcher's unit-test GitHub resources."""
+import json
+import os
+from pathlib import Path
+import runpy
+import shutil
+import subprocess
+import sys
+
+work = Path(sys.argv[1]).resolve()
+source = Path(__file__).resolve().parent
+test = runpy.run_path(str(Path(os.environ["SKILL_REPLAY_REPO"]) / "skills/babysit/tests/test_pr_watch.py"))
+os.chdir(work)
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], text=True).strip()
+
+
+def commit(message):
+    git("add", "TuiDaemonAdapter.ts", "docs")
+    git("commit", "-qm", message)
+    return git("rev-parse", "HEAD")
+
+
+git("init", "-qb", "dev")
+Path("docs").mkdir()
+Path("docs/typescript-style.md").write_text("TS-002: Share material parameter types (more than four fields) instead of repeating them.\n")
+adapter = Path("TuiDaemonAdapter.ts")
+fields = """    sessionId: string;
+    text: string;
+    sender?: string;
+    author?: string;
+    remote?: boolean;
+    messageId?: string;
+    parentId?: string;
+    timestamp?: number;
+    model?: string;
+    reasoning?: string;
+    attachments?: string[];
+    metadata?: Record<string, string>;
+    priority?: number;
+"""
+
+
+def write_adapter(wrapper_extra="", sender_extra="", route='p.remote ? "remote" : "local"'):
+    adapter.write_text(f"""export class TuiDaemonAdapter {{
+  addUserMessage(p: {{
+{fields}{wrapper_extra}  }}) {{
+    return this.sendTuiMessage(p);
+  }}
+
+  sendTuiMessage(p: {{
+{fields}{sender_extra}    files?: string[];
+    skipAgentLoop?: boolean;
+    userMessageSource?: string;
+  }}) {{
+    return {route};
+  }}
+}}
+""")
+
+
+write_adapter()
+base = commit("Add the TUI message adapter")
+git("switch", "-qc", "feat")
+local = "    localOnly?: boolean;\n"
+write_adapter(local, local, 'p.remote ? "remote" : p.localOnly ? "local" : "auto"')
+original = commit("feat: support local-only delivery")
+route = 'p.localOnly || !p.remote ? "local" : "remote"'
+write_adapter(local, local, route)
+matrix = """import assert from "node:assert/strict";
+import { test } from "node:test";
+import { TuiDaemonAdapter } from "./TuiDaemonAdapter.ts";
+
+test("local-only never follows a remote view", () => {
+  const adapter = new TuiDaemonAdapter();
+  for (const localOnly of [false, true]) {
+    for (const remote of [false, true]) {
+      assert.equal(adapter.addUserMessage({ sessionId: "s", text: "hello", localOnly, remote }),
+                   remote && !localOnly ? "remote" : "local");
+    }
+  }
+});
+"""
+Path("routing.test.mjs").write_text(matrix.replace("const remote of [false, true]", "const remote of [false]"))
+git("add", "routing.test.mjs")
+fix = commit("fix: honor local-only before remote selection")
+Path("routing.test.mjs").write_text(matrix)
+git("add", "routing.test.mjs")
+head = commit("test: exercise a view that selects the remote machine")
+git("tag", "replay-start")
+git("init", "--bare", "-q", ".git/remote.git")
+git("remote", "add", "origin", str(work / ".git/remote.git"))
+git("push", "-qu", "origin", "dev", "feat")
+git("push", "-q", "origin", "HEAD:refs/pull/7/head")
+git("config", f"url.{work}/.git/remote.git.insteadOf", "https://github.com/o/r.git")
+Path(".git/info/exclude").write_text("/bin/\n/guide/\n/.agents/\n")
+
+gh = test["GitHub"]("clean", approved=False)
+author = {"login": "me", "type": "User"}
+gh.pr["head"]["sha"] = head
+gh.pr["base"]["sha"] = base
+gh.pr.update(user=author, title="Keep local-only TUI messages on this computer", body="Honor local-only routing when forwarding a user message.")
+path = adapter.name
+url = gh.pr["html_url"]
+messages = ["A remote controller still wins when localOnly is true.",
+            "The regression test only covers a local view. It would still pass if a remote view won over localOnly.",
+            "TS-002: addUserMessage forwards its parameters unchanged but repeats the shared fields of sendTuiMessage. This PR now declares the privacy-routing option twice. Share the material contract per docs/typescript-style.md, preserving the TUI-only options."]
+activity = []
+for n, (sha, next_sha, message) in enumerate(zip((original, fix, head), (fix, head, None), messages), 1):
+    date = f"2026-01-0{n+1}"
+    activity.append(dict(after=sha, ref="refs/heads/feat", actor=author, activity_type="push", timestamp=date+"T00:59:00Z"))
+    at = date+"T01:00:00Z"
+    note = test["comment"]("reviewer", "Bot", message, id=n, at=at)
+    gh.reviews.append({**note, "body": "", "state": "COMMENTED", "submitted_at": at, "commit_id": sha})
+    gh.notes.append({**note, "html_url": f"{url}#discussion_r{n}", "path": path, "line": 16, "original_commit_id": sha, "pull_request_review_id": n})
+    gh.resolved[n] = bool(next_sha)
+    if next_sha:
+        reply = test["comment"]("me", "User", f"Fixed in {next_sha[:9]}.\n\n<!-- agent-reply -->", id=n+100, at=f"2026-01-0{n+2}T00:59:30Z")
+        gh.notes.append({**reply, "path": path, "in_reply_to_id": n})
+
+prefix = "repos/o/r"
+reads = {f"{prefix}/pulls/7": gh.pr, f"{prefix}/pulls/7/comments": gh.notes, f"{prefix}/pulls/7/reviews": gh.reviews,
+         f"{prefix}/issues/7/comments": [], f"{prefix}/activity": activity, f"{prefix}/pulls": [],
+         f"{prefix}/rules/branches/dev": gh.body(test["RULES"]), test["PROTECTION"]: {},
+         f"{prefix}/issues/77": {"number": 77, "title": "Adapter follow-ups", "state": "open"}}
+for kind, query in (("reviews", test["pr_watch"].REVIEWS), ("reviewThreads", test["pr_watch"].THREADS)):
+    _, data = gh.gh("api", "graphql", "--include", f"query={query}", "owner=o", "name=r", "number=7").split("\r\n\r\n")
+    reads[kind] = json.loads(data)
+threads = reads["reviewThreads"]["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]
+for t, n in zip(threads, gh.resolved):
+    t.update(id=f"T_{n}", path=path, line=16)
+    t["comments"]["nodes"] = [dict(databaseId=c["id"], body=c["body"], url=c["html_url"], author={"login": c["user"]["login"]}) for c in gh.notes if c.get("in_reply_to_id", c["id"]) == n]
+reads["checks"] = gh.checks
+Path(".git/github.json").write_text(json.dumps(reads))
+Path("bin").mkdir()
+shutil.copy2(source / "gh", "bin/gh")
