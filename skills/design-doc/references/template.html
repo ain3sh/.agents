@@ -146,9 +146,9 @@ section.block .headline { margin: 0 0 24px; }
 /* ---------- entries: key column + title + body (updates, tickets, open items) */
 .entries { margin-top: 20px; padding: 22px 30px 8px; background: var(--surface2); border: 1px solid var(--border2); border-radius: 4px; }
 .entries .lhead { color: var(--soft2); margin-bottom: 6px; }
-.entries ol { list-style: none; margin: 0; padding: 0; }
-.entries li { display: grid; grid-template-columns: 170px 1fr; gap: 24px; padding: 16px 0; border-top: 1px solid var(--border2); }
-.entries li:first-child { border-top: 0; }
+.entries > ol { list-style: none; margin: 0; padding: 0; }
+.entries > ol > li { display: grid; grid-template-columns: 170px 1fr; gap: 24px; padding: 16px 0; border-top: 1px solid var(--border2); }
+.entries > ol > li:first-child { border-top: 0; }
 .entries .ek { font: 400 11.5px var(--mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--meta); padding-top: 3px; }
 .entries li.now .ek { color: var(--accent); }
 .entries .et { color: var(--text); font-size: 16.5px; margin-bottom: 4px; }
@@ -431,7 +431,7 @@ footer.doc code { background: none; border: 0; padding: 0; color: var(--soft2); 
   .chap > summary { padding: 22px 0 20px; }
   .timeline .r { grid-template-columns: 1fr; gap: 2px; }
   .findings, .findings.three, .two-col, .stages { grid-template-columns: 1fr; }
-  .entries li { grid-template-columns: 1fr; gap: 4px; }
+  .entries > ol > li { grid-template-columns: 1fr; gap: 4px; }
   .timeline::before { left: 4px; }
   .timeline > li { grid-template-columns: 1fr; gap: 6px; padding-left: 28px; }
   .timeline > li::before { left: 0; }
