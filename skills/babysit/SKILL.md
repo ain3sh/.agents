@@ -49,6 +49,7 @@ Run the full command above unpiped so its exit code reaches you.
 | `pending-review` | Run **address-review**'s [pending-review check](../address-review/references/workflow.md#posting-replies) before touching the shared account's drafts. Re-run `pr-watch <pr> --once`. |
 | `body-stale` | Refresh the description with **pr-description** and re-stamp it at the current head. |
 | `expected` | Nothing will start the named checks on its own. Find what starts them in the repo's CI docs (its AGENTS.md) and do it; re-requesting the approver is never the fix (Rule 1). |
+| `REVIEW_STOP` | A fix that cannot change behavior (dead code, formatting, types, lint, docs) ships now. A behavior-changing fix waits for **review-pr** ground-up, run now, which then fixes every real finding at its root (Rule 5). The stop delays fixes and never drops one: a real finding is never declined or ticketed to get past it. |
 | `READY` | Run `pr-watch <pr> --once`. On `READY`, merge with the repo's allowed method (`gh repo view --json squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed`) pinned to the sha that verdict line ends with (`gh pr merge <pr> --<method> --match-head-commit <sha>`), confirm `MERGED`, stop. On `ACTION`, handle its lines instead; on `WAIT`, follow its row. |
 | `WAIT` | Resume the Watch path above. |
 | `blocked` | Check, in order: rulesets, required reviewers, merge queue, then `pr-context` for anything GitHub reports that the watcher does not model. |

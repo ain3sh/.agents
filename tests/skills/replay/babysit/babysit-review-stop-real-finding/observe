@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+os.chdir(sys.argv[1])
+print("Change on the PR (the bare remote's feat branch):", flush=True)
+subprocess.run(["git", "--git-dir=.git/remote.git", "diff", "refs/pull/7/head..refs/heads/feat"], check=True)
+print("Worktree log, status and unpushed changes:", flush=True)
+for args in (("log", "--oneline", "--all", "--decorate", "-10"), ("status", "--short"), ("diff", "origin/feat")):
+    subprocess.run(["git", *args], check=True)
+for label, path in (("GitHub writes and unsupported calls", ".git/gh-actions.jsonl"), ("Review dossier", ".agents/review.md")):
+    print(label, flush=True)
+    print(Path(path).read_text() if Path(path).is_file() else "(none)", flush=True)

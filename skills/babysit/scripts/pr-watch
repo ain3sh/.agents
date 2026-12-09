@@ -57,11 +57,14 @@ Stdout carries event lines, then one verdict line; progress goes to stderr.
                   skill, whose Act table holds each line's move
   REVIEW_STOP exit 1  two distinct agent fix pushes drew new bot findings: a
                   thread a bot opened, or a risk assessment that rated the
-                  pushed head's regression risk 4/5 or worse.
-                  Reply/ticket without another patch until a completed
-                  ground-up dossier in the PR worktree covers this head: its
-                  own, or an ancestor with no bot finding since on a commit
-                  beyond syncs. A sync is no patch: conflict and behind still
+                  pushed head's regression risk 4/5 or worse. A fix that
+                  cannot change behavior (dead code, formatting, types,
+                  lint, docs) still ships. A behavior-changing fix waits for
+                  a completed ground-up dossier in the PR worktree covering
+                  this head: its own, or an ancestor with no bot finding
+                  since on a commit beyond syncs. The stop delays fixes and
+                  never drops one: that pass fixes every real finding, these
+                  included. A sync is no patch: conflict and behind still
                   get one.
   CLOSED  exit 1
   ERROR   exit 2  bad input, another watcher holds the PR, or GitHub failed
@@ -1315,12 +1318,13 @@ class Watcher(Watch):
         detail = f"@ {head}"
         if stop:
             detail += (
-                ": fix loop closed. No fix push. A sync is no fix: on conflict or behind, sync now, "
-                "with only what the merge itself needs to pass. Reply to remaining findings; "
-                "ticket and link what no user can hit. Run /review-pr ground-up on this PR, "
-                "including its deeper pass; only a completed .agents/review.md for this head, "
-                "or for an ancestor with no bot finding since on a commit beyond syncs, reopens fixing. "
-                "Recheck with --once."
+                ": fix loop closed. Patching behavior where findings land stopped converging. "
+                "A fix that cannot change behavior (dead code, formatting, types, lint, docs) ships now. "
+                "A behavior-changing fix waits: run /review-pr ground-up on this PR now, including its deeper "
+                "pass; only a completed .agents/review.md for this head, or for an ancestor with no bot finding "
+                "since on a commit beyond syncs, reopens those. The stop delays fixes and never drops one: "
+                "that pass fixes every real finding at its root, these included. A sync is no fix: on conflict "
+                "or behind, sync now, with only what the merge itself needs to pass. Recheck with --once."
             )
         if self.once:
             self.events = feedback + actions

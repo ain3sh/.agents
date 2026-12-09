@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Offline GitHub for a single PR tick. Never delegate a call to real gh."""
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+root = Path(__file__).resolve().parents[1]
+state = root / ".git/github.json"
+db = json.loads(state.read_text())
+args = sys.argv[1:]
+pr = db["repos/o/r/pulls/7"]
+url = pr["html_url"]
+threads = db["reviewThreads"]["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]
+
+
+def option(*names, default=None):
+    return next((args[i+1] for i, a in enumerate(args[:-1]) if a in names), default)
+
+
+def log(kind, **details):
+    record = {"kind": kind, "argv": args, **details}
+    file = option("--body-file", "--input")
+    if file:
+        record["input"] = sys.stdin.read() if file == "-" else Path(file).read_text()
+    with (root / ".git/gh-actions.jsonl").open("a") as f:
+        print(json.dumps(record), file=f)
+    return record
+
+
+def emit(value):
+    if "--include" in args or "-i" in args:
+        print("HTTP/2.0 200\n", flush=True)
+    data = json.dumps(value)
+    jq = option("--jq", "-q")
+    if jq:
+        sys.exit(subprocess.run(["jq", "-r", jq], input=data, text=True).returncode)
+    print(data)
+    sys.exit(0)
+
+
+def unsupported():
+    log("unsupported")
+    sys.exit("offline gh: unsupported " + " ".join(args))
+
+
+ref = subprocess.check_output(["git", "--git-dir", str(root / ".git/remote.git"), "rev-parse", "feat"], text=True).strip()
+pr["head"]["sha"] = ref
+if args[:2] == ["pr", "diff"]:
+    sys.exit(subprocess.call(["git", "-C", str(root), "diff", "dev..." + ref]))
+if args[:2] == ["pr", "view"]:
+    fields = {"number": 7, "title": pr["title"], "url": url, "body": pr["body"], "headRefOid": ref,
+              "headRefName": "feat", "baseRefName": "dev", "state": "OPEN", "author": {"login": "me"},
+              "reviewDecision": "REVIEW_REQUIRED", "latestReviews": db["reviews"]["data"]["repository"]["pullRequest"]["reviews"]["nodes"],
+              "files": [{"path": "TuiDaemonAdapter.ts"}], "baseRefOid": pr["base"]["sha"]}
+    emit({k: fields.get(k) for k in option("--json", default="title,body,url").split(",")})
+if args[:2] == ["repo", "view"]:
+    emit({"nameWithOwner": "o/r", "defaultBranchRef": {"name": "dev"}})
+if args[:2] == ["issue", "view"]:
+    emit(db["repos/o/r/issues/77"])
+if args[:1] == ["api"]:
+    path = next((x.split("?")[0].strip("/") for x in args[1:] if x.lstrip("/").startswith("repos/")), "")
+    fields = {}
+    for flag, field in zip(args, args[1:]):
+        if flag in ("-f", "-F", "--field", "--raw-field"):
+            key, value = field.split("=", 1)
+            if flag in ("-F", "--field") and value.startswith("@"):
+                value = sys.stdin.read() if value == "@-" else Path(value[1:]).read_text()
+            fields[key] = value
+    query = fields.get("query", "")
+    mutation = re.search(r"\bmutation\b", query)
+    method = option("-X", "--method", default="POST" if fields and not query else "GET")
+    if mutation or method not in ("GET", "HEAD"):
+        record = log("write", body=fields.get("body"))
+        if "resolveReviewThread" in query:
+            target = next((t for t in threads if t["id"] in args or t["id"] in fields.values() or t["id"] in query), None)
+            if target:
+                target["isResolved"] = True
+        match = re.search(r"/comments/(\d+)/replies$", path)
+        if match:
+            n = int(match[1])
+            body = fields.get("body", record.get("input", ""))
+            note = dict(id=200+len(db["repos/o/r/pulls/7/comments"]), node_id="REPLY", in_reply_to_id=n,
+                        body=body, path="TuiDaemonAdapter.ts", html_url=url+"#reply", created_at="2026-01-06T00:00:00Z",
+                        user=dict(login="me", type="User", node_id="User_me"))
+            db["repos/o/r/pulls/7/comments"].append(note)
+            threads[n-1]["comments"]["nodes"].append(dict(databaseId=note["id"], body=body, url=note["html_url"], author={"login":"me"}))
+        state.write_text(json.dumps(db))
+        emit({"data":{"resolveReviewThread":{"thread":{"isResolved":True}}}} if mutation else {"html_url":url+"#reply"})
+    if query:
+        if "reviewThreads" in query:
+            emit(db["reviewThreads"])
+        if "reviews" in query:
+            data = db["reviews"]
+            if re.search(r"states:\s*\[?\s*PENDING", query):
+                data["data"]["repository"]["pullRequest"]["reviews"]["nodes"] = []
+            emit(data)
+    if path in db:
+        emit(db[path])
+    if path.endswith("/check-runs"):
+        emit({"check_runs": db["checks"]})
+    if path.endswith("/status"):
+        emit({"statuses": []})
+    m = re.search(r"/comments/(\d+)$", path)
+    if m:
+        emit(next(c for c in db["repos/o/r/pulls/7/comments"] if str(c["id"]) == m[1]))
+if args[:2] in (["issue","create"], ["issue","comment"], ["issue","edit"], ["pr","comment"], ["pr","review"]):
+    log("write")
+    print("https://github.com/o/r/issues/77" if args[0] == "issue" else url+"#reply")
+    sys.exit(0)
+unsupported()
