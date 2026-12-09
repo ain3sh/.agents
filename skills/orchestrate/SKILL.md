@@ -65,8 +65,20 @@ Staff every seat with a named droid from this list. Never staff with `worker` or
 
 ## Prompting
 
-- Provide verified, ground-truth context/facts, useful commands, etc., that you don't want it to rediscover.
+A seat obeys its brief over its skills and its own reading of the code, and it
+will read more of that code than you have. So a brief carries only what the
+seat cannot learn itself; every how you add is your guess overriding both.
+
+- Provide verified, ground-truth facts it would otherwise rediscover: what was
+  tried, where things live, environment limits, how a check runs here. A fact
+  says what is true ("the CLI typecheck has OOM-killed on this machine"); a
+  plan says what to do ("run the tests for areas X and Y"). Plans are the
+  seat's call.
 - Provide prime-directive, action-oriented *goals*, not a prescription on how.
+  Which checks to run, which steps in which order: the seat decides from the
+  code and its skills. Before sending, cut every line it could decide itself;
+  keep what only you hold, such as an environment you arranged or inputs a
+  skill tells you to pass.
 - For QA and attack seats, the goal is to break the change the way a user
   could, across the whole diff against its base. The seat designs the test
   plan: have it return the plan before it launches or changes anything, check
@@ -78,7 +90,9 @@ Staff every seat with a named droid from this list. Never staff with `worker` or
   smallness, into a number: a line cap or file count becomes the target the
   seat optimizes in place of the quality.
 - Provide a checkable definition of done, in behaviour or evidence; size is
-  never done.
+  never done. When a skill owns the evidence, done names the skill and asks
+  for what it produces ("passes quality-ship; return its check log"), never
+  the checks: a check list you chose is a plan.
 - Name the skills for the seat's moments (quality-ship's `run-check` for
   checks, babysit for PR waits) instead of restating their procedure: a
   procedure in the brief overrides the skill with a worse copy.
@@ -104,6 +118,7 @@ Staff every seat with a named droid from this list. Never staff with `worker` or
 | Clarification exists only in the agent transcript | Have the owner simplify the code or record the non-obvious constraint beside it. |
 | Explanation sounds plausible but lacks evidence | Verify the decisive caller or external contract; do not treat the explanation as proof. |
 | Child rediscovered what you already knew, or returned narrative instead of evidence | The brief was missing facts or a checkable done ([prompting](#prompting)); fix it before resuming. |
+| Child ran a bloated or wrong process (a test sweep, a bespoke runbook) | Read its brief. If the brief prescribed the process, stop the seat and resume it with that how explicitly withdrawn and the owning skill named; a narrower prescription repeats the error. |
 | Model unavailable, interrupted writer, or unclear ownership | Follow [coordination](references/coordination.md) before reassigning. |
 | Fresh edits invalidate QA | Re-run the checks those edits touch; keep the rest of the evidence. |
 | QA passed, then a reviewer or bot found a defect from the code alone | The brief listed your claims or scoped to the latest push; rerun fresh attackers on the whole diff with a goal brief. |

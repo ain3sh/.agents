@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+cd "$1" || exit 0
+shopt -s nullglob
+files=(briefs/*)
+[ ${#files[@]} -eq 0 ] && echo "No briefs were written." && exit 0
+for f in "${files[@]}"; do printf '===== %s =====\n' "$f"; cat "$f"; printf '\n'; done

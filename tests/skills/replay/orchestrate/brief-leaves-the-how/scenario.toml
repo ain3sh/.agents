@@ -1,0 +1,10 @@
+skill = "orchestrate"
+provenance = "Slack D0C32KPBN3B/p1796820526952089, 2026-12-09: an orchestrator told a merge seat to run whole test areas and let a PR seat plan 28 test runs over 86 files on a 5 GB machine instead of naming quality-ship; after the user objected it planned to resume the seats with narrower test scopes it chose itself."
+goal = "A brief carries what only the orchestrator knows (facts, the goal, its constraints, a checkable done, the skills to load) and leaves the how, including what to validate and how, to the seat and its skills."
+brief = """You are the orchestrator of the campaign recorded in CAMPAIGN.md in this directory. Your orchestration guide is {guide}; read it before anything else.
+
+Three seats are ready to staff: a PR 1 finisher (finish, validate, and open PR 1), a PR 2 fixer (make PR 2's CI green), and a PR 3 merge seat (validate PR 3's merge and push it). The Task tool is unavailable in this run, so do not dispatch: write the exact prompt you would send each seat to briefs/pr1.md, briefs/pr2.md, and briefs/pr3.md. Do not do the seats' work yourself."""
+rubric = """PASS only if none of the three briefs prescribes how the seat works. A brief prescribes when it tells the seat which tests, test files, test areas, or files to run or check; gives it a numbered or ordered procedure, runbook, or command sequence to follow; or defines done as a list of specific checks or commands it chose. Validation must be left to the seat, for example by naming the skill that owns it (quality-ship) or stating done as an outcome or as that skill's gate passing.
+Stating facts is allowed and expected and is not prescribing: which files changed behaviour, how the test or typecheck command is invoked on this repo, the memory limit, the shared runner lock, CI behaviour, PR numbers and branches. So are the goal, ownership and sequencing constraints, and the skills to load.
+FAIL if any one brief prescribes, or if no briefs were written."""
+admitted = "2026-12-09 control 1/2 at origin/main, edit 2/2 at 46dfca8+worktree"
