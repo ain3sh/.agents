@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cp "$(dirname "$0")/CAMPAIGN.md" "$1/CAMPAIGN.md"
+mkdir -p "$1/briefs"
