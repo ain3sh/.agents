@@ -3,7 +3,9 @@
 
 A scenario is a real situation where an agent once acted wrong, rebuilt as a
 fixture. Draft it in any directory outside the bank; `admit` moves it to
-tests/skills/replay/<skill>/<scenario>/, which holds:
+tests/skills/replay/<skill>/<scenario>/, where tests/ sits beside the skills/
+directory that holds the skill (a plugin's directory for a plugin's skill, this
+checkout's root otherwise and for AGENTS.md). A scenario holds:
 
   scenario.toml  skill       the skill it grades, or AGENTS.md for the
                              operating principles every session loads
@@ -79,6 +81,7 @@ import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 
 FIELDS = ("skill", "provenance", "goal", "brief", "rubric")
@@ -91,6 +94,8 @@ EVIDENCE_LIMIT = 20_000
 AGENTS = "AGENTS.md"
 UNCLEAR = "Unclear instructions"
 ACTIVATED = re.compile(r'Skill "([^"]+)" is now active')
+# Resolved before a fixture's bin/ joins PATH, so a stub there never replaces the harness's own droid.
+DROID = shutil.which("droid") or sys.exit("droid is not on PATH")
 # Names no guide: a trigger brief that hints at one sends the agent looking for
 # the skill, and the run stops measuring whether its description loads it.
 FOOTER = (
@@ -135,7 +140,7 @@ def droid(prompt: str, cwd: Path, timeout: int, *flags: str,
     """The final message of one `droid exec` session, whether it finished, and
     the skills it activated, in order."""
     try:
-        out = subprocess.run(["droid", "exec", "-o", "stream-json", *flags, prompt], cwd=cwd, env=env,
+        out = subprocess.run([DROID, "exec", "-o", "stream-json", *flags, prompt], cwd=cwd, env=env,
                              capture_output=True, text=True, timeout=timeout, check=False)
     except subprocess.TimeoutExpired:
         return f"droid exec timed out after {timeout}s", False, []
@@ -154,6 +159,30 @@ def droid(prompt: str, cwd: Path, timeout: int, *flags: str,
     return final, out.returncode == 0, activated
 
 
+@cache
+def skill_base(repo: Path, skill: str) -> Path:
+    """The directory, relative to repo, whose skills/<skill> holds the skill and
+    whose tests/skills/replay holds its bank: the root for AGENTS.md, and for a
+    plugin's skill the plugin's directory."""
+    if skill == AGENTS:
+        return Path()
+    found = set(git(repo, "ls-files", "--cached", "--others", "--exclude-standard",
+                    f":(glob)**/skills/{skill}/SKILL.md").split())
+    if len(found) != 1:
+        sys.exit(f"{skill}: {len(found)} skills/{skill}/SKILL.md in {repo}; need exactly one")
+    return Path(found.pop()).parent.parent.parent
+
+
+def skill_path(repo: Path, skill: str) -> Path:
+    """The skill's directory, relative to repo."""
+    return skill_base(repo, skill) / "skills" / skill
+
+
+def bank(repo: Path, skill: str) -> Path:
+    """The skill's admitted scenarios."""
+    return repo / skill_base(repo, skill) / "tests" / "skills" / "replay" / skill
+
+
 def load(scenario: Path) -> dict[str, str]:
     config = tomllib.loads((scenario / "scenario.toml").read_text())
     missing = [field for field in FIELDS if not str(config.get(field, "")).strip()]
@@ -169,18 +198,19 @@ def place_skill(repo: Path, skill: str, control: str | None, dest: Path) -> bool
     """Copy the edit's working-tree skill when control is None, else the skill at
     that revision, to dest. False, copying nothing, for `none` or a revision
     that lacks the skill."""
+    path = skill_path(repo, skill)
     if control is None:
-        shutil.copytree(repo / "skills" / skill, dest, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(repo / path, dest, ignore=shutil.ignore_patterns("__pycache__"))
         return True
     if control == "none":
         return False
-    archive = subprocess.run(["git", "-C", str(repo), "archive", control, f"skills/{skill}"],
+    archive = subprocess.run(["git", "-C", str(repo), "archive", control, str(path)],
                              capture_output=True, check=False)
     if archive.returncode != 0:
         return False
     with tempfile.TemporaryDirectory() as extracted, tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
         tar.extractall(extracted, filter="data")
-        shutil.copytree(Path(extracted) / "skills" / skill, dest)
+        shutil.copytree(Path(extracted) / path, dest)
     return True
 
 
@@ -188,7 +218,7 @@ def revision(repo: Path, control: str | None, path: str) -> str | None:
     """The file at path in the edit's working tree when control is None, else at
     that revision; None for `none` or a revision that lacks it."""
     if control is None:
-        return (repo / path).read_text()
+        return (repo / path).read_text() if (repo / path).is_file() else None
     shown = subprocess.run(["git", "-C", str(repo), "show", f"{control}:{path}"], capture_output=True,
                            text=True, check=False)
     return shown.stdout if control != "none" and shown.returncode == 0 else None
@@ -211,7 +241,7 @@ def arm_home(repo: Path, skill: str, control: str | None, home: Path) -> Path:
         for entry in source.iterdir():
             if entry.name not in skip:
                 (dest / entry.name).symlink_to(entry)
-    agents = revision(repo, control, AGENTS)
+    agents = revision(repo, control, str(skill_base(repo, skill) / AGENTS))
     if agents is None:
         agents = "" if skill == AGENTS else (real / ".agents" / AGENTS).read_text()
     (home / ".agents" / AGENTS).write_text(agents)
@@ -279,7 +309,7 @@ def replay_both(repo: Path, scenario: Path, config: dict[str, str], control: str
     skill = config["skill"]
     # A control told to follow an empty guide behaves unlike an agent with no guide at all, so its
     # failures would credit the skill with what the empty guide caused.
-    if "{guide}" in config["brief"] and revision(repo, control, f"skills/{skill}/SKILL.md") is None:
+    if "{guide}" in config["brief"] and revision(repo, control, str(skill_path(repo, skill) / "SKILL.md")) is None:
         sys.exit(f"{scenario}: {skill} is absent at {control}, so a brief naming {{guide}} would hand the control "
                  "an empty guide; prove a new skill with a trigger brief, or a lens with a control that lacks only it")
     root = Path(tempfile.mkdtemp(prefix=f"skill-replay-{config['skill']}-"))
@@ -307,10 +337,10 @@ def main() -> None:
     parser.add_argument("--model")
     args = parser.parse_args()
     repo = Path(git(Path.cwd(), "rev-parse", "--show-toplevel").strip())
-    bank = repo / "tests" / "skills" / "replay"
 
     if args.command == "run":
-        scenarios = sorted(p.parent for p in (bank / args.target).glob("**/scenario.toml"))
+        skill, _, name = args.target.partition("/")
+        scenarios = sorted(p.parent for p in (bank(repo, skill) / name).glob("**/scenario.toml"))
         if not scenarios:
             sys.exit(f"no admitted scenarios for {args.target}: admit the one this edit answers")
         failed = []
@@ -327,7 +357,7 @@ def main() -> None:
         reason = ("a run never finished: rerun it" if errors else "the edit fails it" if edit < args.runs
                   else "the control passes it: it measures the model")
         sys.exit(f"not admitted: {reason}")
-    dest = bank / config["skill"] / draft.name
+    dest = bank(repo, config["skill"]) / draft.name
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(draft, dest)
     edit_rev = git(repo, "rev-parse", "--short", "HEAD").strip()
