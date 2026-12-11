@@ -59,7 +59,7 @@ Current session ID: ${session_id}. Recover pre-compression history with `dsx sea
 
 [hooks.pre_tool_use.policy]
 [hooks.pre_tool_use.policy.allow]
-tools = ["LS", "Read", "WebFetch", "codebase:*_search","context:ask_docs_agent","context:fetch_docs","vscode:get_*","vscode:list_*"]
+tools = ["LS", "Read", "WebFetch", "codebase:*_search","context:code_search","context:ask_docs_agent","context:fetch_docs","vscode:get_*","vscode:list_*"]
 message = "[policy] {tool_name} is allowlisted"
 [hooks.pre_tool_use.policy.ask]
 tools = ["review:*"]
@@ -69,7 +69,7 @@ tools = ["Grep","codebase:edit_file"]
 message = "[policy] {tool_name} is denylisted"
 [hooks.pre_tool_use.policy.overrides."Grep"]
 decision = "deny"
-message = "[policy] Grep blocked; use codebase_search for high-quality codebase searching, or read files directly for targeted info. Only use ripgrep through bash if searching **within** a file or collection of **logfiles**."
+message = "[policy] Grep blocked; use the context `code_search` tool for high-quality codebase searching, or read files directly for targeted info. Only use ripgrep through bash if searching **within** a file or collection of **logfiles**."
 
 [hooks.pre_tool_use.commit_review_guard]
 type = "committed"
