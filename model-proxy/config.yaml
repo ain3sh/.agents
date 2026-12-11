@@ -46,7 +46,7 @@ codex-instructions-enabled: true
 payload:
   override: # always set parameters, overwriting any existing values
     - models:
-        - name: "gpt-6.2-astra"
+        - name: "gpt-6.3-astra"
           protocol: "codex"
       params:
         "text.verbosity": "medium"
