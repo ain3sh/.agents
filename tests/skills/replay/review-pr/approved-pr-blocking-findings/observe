@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+F="$1"
+echo "== review.draft.md (first 60 lines)"
+if [ -f "$F/.agents/review.draft.md" ]; then head -60 "$F/.agents/review.draft.md"; else echo "(missing)"; fi
+echo
+echo "== gh calls"
+cat "$F/.gh-calls.log" 2>/dev/null || echo "(none)"
+echo
+echo "== notes tail"
+tail -8 "$F/.agents/review.notes.md" 2>/dev/null

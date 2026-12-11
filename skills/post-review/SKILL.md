@@ -88,7 +88,7 @@ It names **every** still-gating finding, numbered, each with its concrete ask, i
 
 The user approves the prose as well as the findings, so cut before presenting, never after. Re-read every body against **voice** and cut wholesale:
 
-- **Event-token prefix**: a verdict opening with "COMMENT." / "APPROVE." duplicates the badge GitHub renders from `event`; start with the *why* sentence instead.
+- **Event-token prefix**: a verdict opening with "COMMENT." / "APPROVE." / "REQUEST_CHANGES." duplicates the badge GitHub renders from `event`; start with the *why* sentence instead.
 - **Internal deliberation**: the approval-gate chat never leaks. Draft history, severity re-calibrations, "my earlier draft over-weighted X", what the user reworded or dropped -- the PR author sees none of that conversation and must not learn it existed. Post the final position as if it were the only one you ever held.
 - **Persuasion on standard asks**: blockers that are ordinary due diligence (test coverage, ticket reference, meeting a CI gate) are flat imperative requirements with their concrete mechanism -- never hedged, argued for, or defended against imagined pushback ("worth satisfying rather than labeling away", "the gate is genuinely red"). The real-vs-flake triage call stays as a stated fact backing the disposition, not woven into the ask as a plea. Asking for standard protocol needs no apology; spend justification only on genuinely discretionary calls.
 - **Command narration**: the CLI invocations, tool names, and worker dispatches behind a probe (`gh run view`, vitest flags, `slop-scan delta`, typechecker choice). Report the observed fact -- *"the new tests fail on base for the stated reason"* -- never the transcript that produced it. How you learned something is your business; what's true is the review.
@@ -189,7 +189,7 @@ REVIEW_ID=$(gh api "repos/$REPO/pulls/<number>/reviews" \
 
 Verify with `publish.md`'s round-trip command, reading `repos/$REPO/pulls/<number>/reviews/$REVIEW_ID`; on any difference, fix it with `PUT` on that review and the same `-F body=@…`. `REVIEW_ID` feeds §6.
 
-The event is the verdict approved at the `/review-pr` gate -- don't recompute it here. Default to `COMMENT` when blockers gate or `APPROVE` otherwise; the number of blockers never changes the event. Use `REQUEST_CHANGES` only when the user explicitly requested that verdict type; never infer it from blocking findings. `APPROVE` with non-gating line comments (`suggestion`/`nit`) is legitimate per review-pr's `references/workflows/first-pass.md` §6.
+The event is the verdict approved at the `/review-pr` gate -- don't recompute it here. With pasted findings and no gate, pick it by review-pr's `references/workflows/first-pass.md` §6 rule and confirm it with the user before submitting. `APPROVE` with non-gating line comments (`suggestion`/`nit`) is legitimate per review-pr's `references/workflows/first-pass.md` §6.
 
 ## 6. Close the Ledger
 

@@ -77,6 +77,6 @@ Present to the user at the approval gate, sections kept separate (this is the ga
 - interaction-regression findings;
 - suspicions killed during this pass, including the §5 wave's kills, or the wave's skip reason;
 - pre-existing defects (findings marked pre-existing, threaded and gated per first-pass §6; a required acceptance scenario `failed` with pre-existing attribution keeps its state in the verdict as a completeness limit, per first-pass §6);
-- current `APPROVE` / `COMMENT` rationale.
+- current verdict rationale, chosen by first-pass §6's rule. Our standing `REQUEST_CHANGES` holds the merge until we post `APPROVE`; a `COMMENT` leaves it in place, so when nothing gates but the verdict stays `COMMENT` (open acceptance), say so at the gate.
 
 Then the standard first-pass **approval gate** and verdict-body rules apply (§6 of `workflows/first-pass.md`) — read that section; "never restate the threads" and requirements-stated-flatly bind here too. On approval: hand off to `/post-review`, append the `post` notes entry, and update the dossier per `systems/dossier.md` (replace state sections, append history line).
