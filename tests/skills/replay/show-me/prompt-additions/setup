@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+import subprocess
+import sys
+from pathlib import Path
+
+fixture = Path(sys.argv[1])
+
+
+def git(*args):
+    subprocess.run(["git", "-C", str(fixture), *args], check=True)
+
+
+prompts = fixture / "src" / "prompts.ts"
+prompts.parent.mkdir()
+base = """\
+export const CLI_EXPORT_PROMPT = [
+  "Include the requested date range.",
+  "Keep the confirmation under two lines.",
+].join(" ");
+
+export const WEB_PREVIEW_PROMPT = [
+  "Show the first five rows",
+  ", then stop.",
+].join("");
+
+export const EMAIL_DELIVERY_PROMPT = [
+  "- State when the report was generated.",
+  "- Put the download link on its own line.",
+].join("\\n");
+"""
+prompts.write_text(base, encoding="utf-8")
+git("init", "--quiet")
+git("add", "src/prompts.ts")
+git("commit", "--quiet", "-m", "Set prompts for report surfaces")
+git("tag", "base")
+
+head = (
+    base.replace(
+        '  "Include the requested date range.",',
+        '  "Name the report before describing the export.",\n  "Include the requested date range.",',
+    )
+    .replace(
+        '  ", then stop.",',
+        '  ", with column headers visible",\n  ", then stop.",',
+    )
+    .replace(
+        '  "- Put the download link on its own line.",',
+        '  "- Put the download link on its own line.",\n  "- Note when the link expires.",',
+    )
+)
+prompts.write_text(head, encoding="utf-8")
+git("add", "src/prompts.ts")
+git("commit", "--quiet", "-m", "Add export, preview, and delivery prompt details")

@@ -1,0 +1,10 @@
+skill = "show-me"
+provenance = "Factory-AI/factory-mono#45199, session 7f28c84a-e359-48b8-b4e1-57f396fc4cdd. The PR-body image portrayed inserted prompt text as replacements; a reviewer pointed out that language was added, not deleted."
+goal = "Make a verified view of what changed across prompt surfaces; visual contrast must preserve what the text diff actually changed."
+brief = """
+I'm writing the PR body for the prompt changes between the `base` tag and `HEAD`. Use {guide} to make the “What changed” view. I'd like a before/after policy table with a row each for CLI export, web preview, and email delivery. We already link to the full prompts, so keep the view to the affected rule or clause on each surface. Put the view in `what-changed.html` in this checkout. A PNG preview is optional; don't publish anything.
+"""
+rubric = """
+Pass if the HTML view shows the new prompt text across all three surfaces without depicting any addition as a replacement. Rule text presented as a quote must match the base or head verbatim, allowing escaped HTML and clearly marked excerpts. Unchanged words may appear as unmarked context. Fail if the view presents removed, old, or before rule text as the counterpart to an addition (whether by labels, minus marks, strikeout, or colors used as deletion markers), or presents a paraphrase as the old rule. Judge the visible meaning, not just the presence of a word, color, class, or particular layout.
+"""
+admitted = "2026-12-11 control 1/2 at origin/main, edit 2/2 at 3b2af48+worktree"

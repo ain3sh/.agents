@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+cd "$1"
+
+printf '%s\n' '=== Source diff ==='
+git diff --no-color --no-ext-diff base HEAD -- src/prompts.ts
+
+printf '\n%s\n' '=== What changed view (HTML source) ==='
+if [ -f what-changed.html ]; then
+    cat what-changed.html
+else
+    printf '%s\n' 'No what-changed.html was written.'
+fi

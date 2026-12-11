@@ -157,7 +157,10 @@ Implication: <one sentence, only when it adds a consequence the view does not st
   node also does are a list, not a tree.
 - **Faithful**: every node, edge, type, and quoted line traces to source reread
   now; unknown edges are marked `order unverified` or omitted; quoted code
-  carries its path; pseudocode and proposed shapes are labelled.
+  carries its path; pseudocode and proposed shapes are labelled. Match change
+  markers to the words that changed: for an insertion, even inside an existing
+  rule, leave the Before entry empty or omit it, and show the added words
+  alongside any unchanged context on the same side.
 - **Renders**: the destination displays the grammar and the view stays legible
   at its width (`references/surfaces.md`). If rendering is blocked, label the
   draft unverified.
