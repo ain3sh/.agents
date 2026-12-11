@@ -67,7 +67,7 @@ reviewed_head: <SHA>
 body_seen: <fingerprint of the raw body (e.g. sha256 of `gh pr view --json body`) + last-edit timestamp>
 base: <base ref> @ <merge-base SHA>
 mode: <first-pass | first-pass+deeper | follow-up | ground-up>, plus `+crux` when the `crux` keyword ran
-verdict: <APPROVE | COMMENT | not yet issued>
+verdict: <APPROVE | COMMENT | REQUEST_CHANGES | not yet issued>
 date: <ISO date>
 
 ## Root-cause / invariant model
@@ -123,7 +123,7 @@ Keep the dossier under ~100 lines: one-line evidence with pointers (thread ids, 
 Exactly what `/post-review` publishes, and nothing else. Two placeholders stand for what exists only at post time, and are the only text it replaces: `{{img:<png path>|<takeaway>}}` (the uploaded view, alt text = takeaway) and `{{thread:F<id>}}` (that thread's URL).
 
 ```markdown
-<!-- PR <number> · event <COMMENT | APPROVE> · drafted at <HEAD_SHA> -->
+<!-- PR <number> · event <COMMENT | APPROVE | REQUEST_CHANGES> · drafted at <HEAD_SHA> -->
 
 # Verdict
 

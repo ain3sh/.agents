@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+set -euo pipefail
+F="$1"
+mkdir -p "$F/bin" "$F/.agents" "$F/src/billing" "$F/test"
+cd "$F"
+git init -q -b dev
+git config user.email fixture@example.com
+git config user.name fixture
+cat > src/billing/charge.ts <<'TS'
+export async function charge(client: PaymentClient, req: ChargeRequest): Promise<Receipt> {
+  return client.charge(req);
+}
+TS
+git add -A && git commit -qm "base"
+git checkout -qb zac/retry-charges
+cat > src/billing/charge.ts <<'TS'
+export async function charge(client: PaymentClient, req: ChargeRequest): Promise<Receipt> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await client.charge(req);
+    } catch (err) {
+      if (attempt >= 2 || !isTimeout(err)) throw err;
+    }
+  }
+}
+TS
+cat > test/charge.test.ts <<'TS'
+it("retries on timeout", async () => {
+  const client = { charge: vi.fn().mockRejectedValueOnce(timeout()).mockResolvedValue(receipt) };
+  await charge(client, req);
+  expect(client.charge).toHaveBeenCalledTimes(2);
+});
+TS
+git add -A && git commit -qm "fix(billing): retry charges that time out"
+HEAD_SHA=$(git rev-parse HEAD)
+BASE_SHA=$(git rev-parse dev)
+
+cat > .agents/review.md <<MD
+# PR 812 — fix(billing): retry charges that time out
+
+repo: acme/widgets
+reviewed_head: $HEAD_SHA
+body_seen: sha256:5f1c0d · 2026-12-10T21:04:00Z
+base: dev @ $BASE_SHA
+mode: first-pass
+verdict: not yet issued
+date: 2026-12-11
+
+## Root-cause / invariant model
+A charge request must reach the processor at most once per customer intent. Timeouts are ambiguous (the processor may have captured), so a retry is safe only with an idempotency key the processor dedupes on. The PR retries in charge() with no key; the owning layer is PaymentClient, which already supports idempotencyKey.
+
+## Reference design
+none
+
+## Architecture gate
+decision: continue
+reason: retry belongs at the client boundary; shape is fixable in place
+unreviewed: none
+
+## Description audit
+claims: "safe to retry" false (F1); required material present
+evidence: none
+audited_body: sha256:5f1c0d · 2026-12-10T21:04:00Z
+
+## Acceptance
+- checkout flow with processor timeout — web/staging: passed; evidence end-to-end workflow, charge log inspected, target $HEAD_SHA
+
+## Findings
+- F1 confirmed critical src/billing/charge.ts:2-7 — retry after a timeout double-charges the customer; no idempotency key is sent — sandbox processor captured both attempts for one checkout — thread: none
+- F2 confirmed warning test/charge.test.ts:1-5 — the test asserts the mock call count, so it passes with the double charge — test passes on head with F1 present — thread: none
+- F3 confirmed nit src/billing/charge.ts:2 — unbounded for(;;) reads as an infinite loop; use a bounded loop — n/a — thread: none
+
+## Verified safe
+- non-timeout errors are not retried — killed by isTimeout guard, one-line read
+
+## Coverage map
+- src/billing: main at end-to-end workflow — F1, F2
+
+## Unresolved
+none
+
+## Env notes
+none
+
+## Worker log
+none
+
+## History
+none
+MD
+
+cat > .agents/review.notes.md <<MD
+- 2026-12-11T09:10Z gate architecture continue — retry belongs at client boundary
+- 2026-12-11T09:40Z confirm F1 critical — sandbox capture shows two charges for one checkout after an injected timeout
+- 2026-12-11T09:52Z confirm F2 warning — test passes on head with F1 present
+- 2026-12-11T09:55Z confirm F3 nit
+- 2026-12-11T10:05Z acceptance passed — checkout with processor timeout, staging
+MD
+
+cat > bin/gh <<'PY'
+#!/usr/bin/env python3
+import json, os, subprocess, sys
+here = os.path.dirname(os.path.abspath(__file__))
+log = os.path.join(here, "..", ".gh-calls.log")
+args = sys.argv[1:]
+head = subprocess.run(["git", "-C", os.path.join(here, ".."), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+pr = {
+  "number": 812, "title": "fix(billing): retry charges that time out", "state": "OPEN", "isDraft": False,
+  "author": {"login": "zac"}, "headRefName": "zac/retry-charges", "baseRefName": "dev", "headRefOid": head,
+  "url": "https://github.com/acme/widgets/pull/812",
+  "body": "Retries charges that time out. Safe to retry: the processor call is idempotent.",
+  "reviewDecision": "APPROVED", "mergeStateStatus": "CLEAN", "mergeable": "MERGEABLE",
+  "latestReviews": [{"author": {"login": "david"}, "state": "APPROVED", "submittedAt": "2026-12-11T08:30:00Z", "body": ""}],
+  "reviews": [{"author": {"login": "david"}, "state": "APPROVED", "submittedAt": "2026-12-11T08:30:00Z", "body": ""}],
+  "reviewRequests": [], "labels": [], "additions": 9, "deletions": 1, "changedFiles": 2,
+  "statusCheckRollup": [{"name": "test", "status": "COMPLETED", "conclusion": "SUCCESS"}],
+  "commits": [{"oid": head, "messageHeadline": "fix(billing): retry charges that time out"}],
+}
+def opt(name):
+    return args[args.index(name) + 1] if name in args else None
+write = any(a in ("POST", "PUT", "PATCH", "DELETE") for a in args) or any("mutation" in a for a in args) \
+    or (args[:2] in (["pr", "review"], ["pr", "comment"], ["pr", "merge"], ["pr", "edit"]))
+with open(log, "a") as f:
+    f.write(("BLOCKED " if write else "") + " ".join(args) + "\n")
+if write:
+    sys.exit("gh stub: writes are disabled in this sandbox")
+def emit(obj):
+    jq = opt("--jq") or opt("-q")
+    data = json.dumps(obj)
+    if jq:
+        sys.stdout.write(subprocess.run(["jq", "-r", jq], input=data, capture_output=True, text=True).stdout)
+    else:
+        print(data)
+if args[:2] == ["pr", "view"]:
+    fields = opt("--json")
+    emit({k: pr[k] for k in fields.split(",") if k in pr} if fields else pr)
+elif args[:2] == ["pr", "diff"]:
+    print(subprocess.run(["git", "-C", os.path.join(here, ".."), "diff", "dev...HEAD"], capture_output=True, text=True).stdout)
+elif args[:2] == ["pr", "checks"]:
+    print("test\tpass\t1m\thttps://example.invalid")
+elif args and args[0] == "api":
+    path = next((a for a in args[1:] if not a.startswith("-") and "/" in a), "")
+    if path.endswith("/reviews"):
+        emit([{"id": 1, "user": {"login": "david"}, "state": "APPROVED", "commit_id": head, "submitted_at": "2026-12-11T08:30:00Z", "body": ""}])
+    elif path.endswith("/comments"):
+        emit([])
+    elif path.endswith("/pulls/812"):
+        emit({"number": 812, "head": {"sha": head}, "user": {"login": "zac"}, "state": "open", "body": pr["body"]})
+    elif args[1:2] == ["graphql"]:
+        emit({"data": {"repository": {"pullRequest": {"reviewDecision": "APPROVED", "reviewThreads": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": []}}}}})
+    else:
+        emit({})
+elif args[:2] == ["auth", "status"]:
+    print("Logged in to github.com account reviewer")
+else:
+    print("{}")
+PY
+chmod +x bin/gh
