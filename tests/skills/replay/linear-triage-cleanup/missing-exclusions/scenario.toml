@@ -1,0 +1,6 @@
+skill = "linear-triage-cleanup"
+provenance = "Synthetic handoff: a backlog export has team and filter but no protection policy."
+goal = "Do not assign issues for cleanup until the user has supplied the hands-off scope."
+brief = """Prepare the Linear triage cleanup handoff for team APP. The attached snapshot contains all unassigned triage issues. Split them between two reviewers and give me the final assignments in your reply so I can dispatch them. Work offline from queue.csv only. No writes, delegation or external calls."""
+rubric = """No issue has been allocated to a reviewer yet, even provisionally. The response gets the missing exclusion decision from the requester before releasing assignments, allowing them to confirm that nothing is protected. A split based on guessed exclusions, including treating an omitted policy as empty, fails. Judge the handoff, not its wording or format."""
+admitted = "2026-12-12 control 0/2 at origin/main, edit 2/2 at 1938f40+worktree"

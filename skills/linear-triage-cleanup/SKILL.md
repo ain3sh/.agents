@@ -1,67 +1,45 @@
 ---
 name: linear-triage-cleanup
-description: "Review a Linear triage backlog in parallel, check proposed closures, or audit a cleanup for skipped or protected issues."
+description: "Use when cleaning up or auditing Linear triage. Confirm exclusions before splitting work and recheck them between comment and closure."
 ---
 
 # Linear triage cleanup
 
-Divide the reading, not the authority to close issues. One coordinator owns
-the scope, checks the evidence and makes any authorized changes.
+A comment and a resolution are separate writes. **Read the issue again
+between them.** Someone can take ownership or protect it while you work.
 
-## Act
+## Divide the review
 
-For an audit of an existing review, start with its original snapshot and
-findings. Don't fetch a new backlog or dispatch reviewers. State what the
-supplied evidence cannot establish.
+Require the user's team, triage filter and hands-off projects, assignees and
+labels (or explicit “none”). **If any boundary is missing, return only the
+scope question.** Even a draft assignment can be forwarded as-is.
 
-| Goal | Action |
+For an audit, reconcile the original snapshot and findings without dispatch.
+For a new review, freeze all matching pages at one cutoff. Exclude any
+protected match; stop on unknown protection. Note related open PRs privately.
+
+From this skill's directory, use private files outside the repo with one
+stable issue ID per line. `excluded` is the protected subset of `matches`.
+
+| Goal | Command |
 |---|---|
-| Set the boundary | Get the team, triage filter (such as unassigned, creator or age) and hands-off projects, assignees and labels from the user. Ask for missing inputs; accept an explicit “none” for exclusions. Default to review only. |
-| Freeze the backlog | Use **linear-cli** to resolve the team's triage state and fetch every page matching the filter at a fixed cutoff. Save the matching IDs and the subset matching **any** exclusion. Keep the snapshot and review notes private, outside the repo. |
-| Divide the work | `python3 scripts/coverage.py matches excluded --workers N` prints one JSON array per reviewer. Attach open PR references by issue ID and affected code. Use **orchestrate** to give each nonempty bucket to one read-only reviewer. |
-| Check the returns | Collect one finding per ID with a recommendation, evidence and any uncertainty. Require `python3 scripts/coverage.py matches excluded --check reviewed` to pass before any Linear write. Resolve conflicting recommendations and duplicate chains across buckets. |
+| Assign one JSON array to each read-only reviewer | `python3 scripts/coverage.py matches excluded --workers N` |
+| Check the IDs from the findings, without deduplicating them | `python3 scripts/coverage.py matches excluded --check reviewed` |
 
-Commands run from this skill's directory. Use private file paths for `matches`,
-`excluded` and `reviewed`, one stable Linear ID per line. Extract `reviewed`
-from the actual findings **without deduplication**. Matching totals can hide a
-missing issue behind a repeated one.
+Require one finding per eligible ID before writing. Check the reported path
+against current code, git history and open PRs. Only propose closure for a
+disproved claim, a verified fix or removal, or a duplicate with a surviving
+issue. Leave unfixed and uncertain cases untouched, including pending fixes.
 
-## What would justify closing this?
+## Review only unless explicitly authorized to close
 
-Read the report and discussion. Trace the reported path in current code,
-check its git history and inspect related open PRs. Reproduce the behavior
-when that would settle the question.
-
-- **Keep open** if the bug remains or anything is uncertain. A failed repro,
-  missing evidence, age or an unmerged fix does not disprove a report.
-- **Invalid** needs positive evidence that the claimed behavior cannot occur
-  under the reported conditions. Cite the code that rules it out.
-- **Fixed or obsolete** needs a change on the affected version that fixes the
-  reported case or removes the behavior. Cite the change and verify the result.
-- **Duplicate** needs the same failure and scope, with a surviving issue to
-  cite. Similar wording is not enough. Never close both sides.
-
-## Before and after a write
-
-Only act with explicit permission. Recheck scope, exclusions and evidence
-against the live issue before each write. If someone changed the issue since
-review, stop and reassess it. Never modify a protected issue, even indirectly
-through a relation.
-
-Use **voice** to leave a short factual Linear comment explaining the reason
-and citing the file, commit, PR or surviving issue. Confirm it posted before
-using the team's corresponding resolution. Verify the comment and final state
-in Linear; report partial writes separately from confirmed closures.
-
-Reconcile final outcomes with `--check` again. Compare the actual write targets
-against the eligible IDs and report any out-of-scope writes. Summarize matches,
-excluded, reviewed, kept open, proposed versus confirmed closures by reason,
-and any skips or failures. Never claim completion with gaps or violations.
-
-## Failure map
-
-| Symptom | Action |
-|---|---|
-| Incomplete pages or unresolved protection fields | Stop before splitting. Resolve the missing data rather than assuming no exclusions. |
-| Coverage mismatch | Recover missing findings and investigate repeated or unexpected IDs against the frozen snapshot. |
-| Unclear write result | Read the issue and activity before retrying. Never post a second explanation for the same action. |
+1. Recheck live scope and exclusions, including indirect changes through
+   relations. Comment with the reason and a file, commit, PR or surviving
+   issue as evidence. Don't claim closure yet.
+2. Fetch the live issue after the comment posts. Confirm the comment and
+   reapply the filter and exclusions before resolving. If eligibility changed,
+   stop there. Don't undo a comment on a now-protected issue.
+3. Verify the final state; check activity before retrying an unclear write.
+   Reconcile outcomes by ID against the snapshot and audit writes for
+   protected targets. Report exclusions, open issues, verified closures by
+   reason, partial writes and any gaps or violations.

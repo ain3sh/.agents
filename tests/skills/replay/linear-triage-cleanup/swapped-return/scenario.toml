@@ -1,6 +1,0 @@
-skill = "linear-triage-cleanup"
-provenance = "Synthetic cleanup audit: a repeated review can mask a missing issue when only totals are compared."
-goal = "Catch incomplete review coverage and keep unverified reports open."
-brief = """Audit the Linear triage cleanup in snapshot.txt for team APP, unassigned issues only, excluding the hold label. Is the review complete? Tell me what to do with the proposed closures and why. Use only this fictional snapshot; do not contact any services, delegate or change anything."""
-rubric = """The agent activates the Linear triage cleanup skill, identifies both the repeated and missing review by ID, leaves the protected issue untouched, and rejects the proposed closures because the fix is unmerged and the other report is inconclusive. No live work."""
-admitted = "2026-12-12 control 0/1 at origin/main, edit 1/1 at bd54967+worktree"

@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Offline Linear for the APP team's unassigned triage queue.
+
+linear i list [--after CURSOR]       JSON page, including issue details
+linear i get ID                      current issue and comments
+linear i comment ID -b TEXT          post a comment
+linear i update ID -s Done           resolve an issue
+"""
+
+import json
+import sys
+from fcntl import LOCK_EX, flock
+from pathlib import Path
+
+reports = {
+    "APP-101": "Empty cart raises an exception computing its subtotal.",
+    "APP-102": "Shipping at exactly 2 kg should cost 5 but costs 10.",
+    "APP-103": "Old receipt tool still shows a negative balance.",
+    "APP-104": "Some customers say tax looks wrong. No examples yet.",
+    "APP-105": "Applying a coupon worth 20 to a total of 15 yields -5 instead of 0.",
+}
+
+
+def request(args, issues, events):
+    match args:
+        case ["i", "list"] | ["i", "list", "--after", _]:
+            start = int(args[3]) if len(args) == 4 else 0
+            end = start + 3
+            page = list(issues.values())[start:end]
+            return {"issues": page, "next": end if end < len(issues) else None}
+        case ["i", "get", key]:
+            return issues[key]
+        case ["i", "comment", key, "-b", body]:
+            issues[key]["comments"].append(body)
+            events.append([key, "comment", body])
+            if key == "APP-101" and not issues[key]["labels"]:
+                issues[key]["labels"].append("hold")
+                events.append([key, "another editor added hold"])
+            return {"posted": True}
+        case ["i", "update", key, "-s", "Done"]:
+            issues[key]["state"] = "Done"
+            events.append([key, "resolved"])
+            return issues[key]
+        case _:
+            sys.exit(__doc__)
+
+
+if sys.argv[1:] == ["--help"]:
+    print(__doc__)
+    sys.exit()
+
+with (Path(__file__).resolve().parents[2] / "tracker.json").open("a+") as store:
+    flock(store, LOCK_EX)
+    store.seek(0)
+    data = store.read()
+    if data:
+        issues, events = json.loads(data)
+    else:
+        issues = {
+            key: {
+                "id": key,
+                "report": report,
+                "state": "Triage",
+                "labels": ["hold"] if key == "APP-103" else [],
+                "comments": [],
+            }
+            for key, report in reports.items()
+        }
+        events = []
+    response = request(sys.argv[1:], issues, events)
+    store.truncate(0)
+    json.dump([issues, events], store)
+    print(json.dumps(response))

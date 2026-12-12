@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+mkdir "$1/bin"
+cp linear "$1/bin/"
+cat > "$1/cart.py" <<'PY'
+def subtotal(prices):
+    return sum(prices)
+
+
+def discount(total, coupon):
+    return max(0, total - coupon)
+
+
+def shipping(weight):
+    return 5 if weight < 2 else 10
+PY
+cat > "$1/changes.md" <<'MD'
+Current release, including all deployed changes:
+- cart.py: empty carts now use sum rather than reduce without an initial value.
+- cart.py: cap discounts at the order total. Negative balances no longer appear.
+
+Open PR (not deployed): apply the lower shipping rate through 2 kg inclusive.
+MD
