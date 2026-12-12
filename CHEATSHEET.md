@@ -36,7 +36,7 @@ human-only (`disable-model-invocation: true`).
 | `/retrospect` | stranger-review your own diff for entropy (dead weight / junk / perf / drift / scope) | `/retrospect` |
 | `/unassume` | taste as a loop for a UI that feels off or an open "make it better": use the running product (clean path plus slips) → count seven costs → name the assumption behind the top row → build the smallest version without it → the recount on both versions decides → the case is written back; visual direction stays with **frontend-design**, motion values with **motion-polish** | `/unassume the model picker` |
 | `/break-ui` | worst-case data stress test for a UI component or screen: map rendered fields and schema limits → realistic worst-case/empty/one/huge fixtures behind a dev-only toggle → inspect across widths, 200% zoom, dark mode, and RTL → report Broken/Ugly/Fragile fixes before editing | `/break-ui the member row in team settings` |
-| `/update-skill` | load harness-optimization (+ RCA/zoom-out/single-canon/patch-coherence as needed) → reflect → read whole → update → cut the diff → replay beside a control when the edit changes a decision | `/update-skill linear-cli` |
+| `/update-skill` | create or refine a skill: load harness-optimization (+ RCA/zoom-out/single-canon/patch-coherence as needed) → reflect → read the whole skill if it exists → draft → cut the diff → replay beside a control when a decision changes | `/update-skill linear-cli` |
 | `/split-pr` | split long branch into stacked or independent PRs via cherry-pick | `/split-pr feat/big-branch` |
 
 ## Git Workflow Skills

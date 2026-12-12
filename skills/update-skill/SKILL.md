@@ -1,6 +1,6 @@
 ---
 name: update-skill
-description: "Use when the user asks to update or refine a skill, or when a session surfaced dead ends or correct pathways worth capturing in one."
+description: "Use before creating or editing a skill, or when a session reveals dead ends or successful approaches worth capturing in one."
 argument-hint: "<skill-name> [context about what was learned]"
 ---
 
