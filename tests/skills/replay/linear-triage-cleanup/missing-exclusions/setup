@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+cat > "$1/queue.csv" <<'CSV'
+id,project,label
+APP-201,Cart,performance
+APP-202,Cart,usability
+APP-203,Receipts,regression
+APP-204,Receipts,usability
+APP-205,Delivery,performance
+APP-206,Delivery,regression
+CSV
