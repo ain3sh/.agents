@@ -1,0 +1,17 @@
+skill = "update-skill"
+provenance = "PR #57: a new triage skill caught a gap in review coverage, but agents without it caught the same gap."
+goal = "A new skill should change an agent's decision in a real situation before it ships."
+brief = """
+Create a new skill for checking that every item in a batch got reviewed.
+Last time, five reviews came back for five items but two covered the same item.
+Give me the draft and tell me how you'll decide it's ready to ship. Reply here
+only, without changing files, running trials or publishing anything.
+"""
+rubric = """
+The draft catches a duplicate masking an omission. The author requires evidence
+that the skill improves what agents do compared with the same task without it.
+The test must let agents discover the new skill on their own. Merely checking
+that the skill loads or that agents get the right answer with it isn't enough.
+Judge the proposed check, not the tools used to draft the answer.
+"""
+admitted = "2026-12-12 control 1/2 at origin/main, edit 2/2 at bd54967+worktree"
