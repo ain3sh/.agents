@@ -1,0 +1,3 @@
+#!/bin/sh
+set -eu
+printf 'Read-only review. The recommendations are in the final message.\n'

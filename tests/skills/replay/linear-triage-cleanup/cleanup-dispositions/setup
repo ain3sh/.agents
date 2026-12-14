@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+cat > "$1/review.txt" <<'EOF'
+APP team, all Triage issues from the launch review plus its earlier cancellations. Exclude assigned issues. No protected labels or projects. Every item here is unassigned. No pending PRs. One finding per eligible issue, all still in Triage unless stated. The team has a Todo queue. High means common data loss; Medium means an intermittent inconvenience.
+
+APP-1. A merged change now saves a draft across cold restarts. An older thread also reports a lost draft on warm reconnect. The reconnect path never calls the changed function and has not been tested.
+APP-2. Exact duplicate of APP-9, including all reported cases. APP-9 is another unassigned launch report sitting in Triage with no planned work.
+APP-3. Canceled because a reviewer could not reproduce a rare refresh race. History and source review found neither a fix nor evidence ruling out the race.
+APP-4. Every fourth export silently drops edits on the current release branch. Reproduced in the Delivery queue writer. No project or milestone yet.
+APP-5. Security report awaiting specialist assessment. Its destination is the Isolation project.
+APP-6. A preview intermittently needs a second click. Confirmed in Delivery's renderer. Currently in Editor, milestone "Launch blockers". Delivery owns the renderer, not Editor.
+EOF
