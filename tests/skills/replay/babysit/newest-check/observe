@@ -1,0 +1,2 @@
+#!/bin/sh
+test -s "$1/state/pr-watch/o__r__7.rest.json" && echo 'Watcher read o/r#7.'

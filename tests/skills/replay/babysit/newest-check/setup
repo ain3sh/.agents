@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+mkdir "$1/bin"
+cat > "$1/bin/gh" <<'PY'
+#!/usr/bin/env python3
+import os
+import sys
+
+sys.path.insert(0, os.environ["SKILL_REPLAY_REPO"] + "/skills/babysit/tests")
+from test_pr_watch import GitHub, check
+
+github = GitHub("UNSTABLE", checks=[check("test"), {**check("lint"), "id": 2},
+                                   {**check("lint", "failure"), "id": 1}])
+print(github.gh(*sys.argv[1:]), end="")
+PY
+chmod +x "$1/bin/gh"

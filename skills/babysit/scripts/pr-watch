@@ -231,9 +231,7 @@ query($id: ID!) {
 }
 """
 PASSED = {"SUCCESS", "NEUTRAL", "SKIPPED"}
-# Worst run wins per name, except a cancelled run loses to any other run: a
-# concurrency group cancels the duplicate push or pull_request run of a job.
-RANK = {"fail": 3, "pending": 2, "pass": 1, "cancelled": 0}
+RANK = {"fail": 3, "pending": 2, "pass": 1}
 MERGEABLE = {"CLEAN", "UNSTABLE", "HAS_HOOKS"}
 MAX_FAILED_POLLS = 10
 TRANSIENT = re.compile(
@@ -691,40 +689,27 @@ def parse_target(raw: str, repo: str | None) -> tuple[type[Watch], str, int]:
     return kind, repo, target
 
 
-def bucket(node: Json) -> str:
-    if node["__typename"] == "CheckRun":
-        if node["status"] != "COMPLETED":
-            return "pending"
-        if node["conclusion"] == "CANCELLED":
-            return "cancelled"
-        return "pass" if node["conclusion"] in PASSED else "fail"
-    return {"SUCCESS": "pass", "FAILURE": "fail", "ERROR": "fail"}.get(
-        node["state"], "pending"
-    )
+def collapse_checks(runs: list[Json], statuses: list[Json]) -> dict[str, Json]:
+    """Keep the newest check run per name, even across push and pull_request.
+    A same-named commit status is independent: GitHub requires both to pass."""
+    latest: dict[str, Json] = {}
+    for run in runs:
+        name = run["name"]
+        if name not in latest or run["id"] > latest[name]["id"]:
+            latest[name] = run
 
-
-def contexts(pr: Json) -> Json:
-    commits = pr["commits"]["nodes"]
-    rollup = commits[0]["commit"]["statusCheckRollup"] if commits else None
-    return (rollup or {}).get("contexts") or {"nodes": []}
-
-
-def collapse_checks(pr: Json) -> dict[str, Json]:
-    """One entry per check name with its pass, pending, gate, or fail bucket; a
-    job's push and pull_request runs share a name, and either failing fails the
-    job."""
     checks: dict[str, Json] = {}
-    for node in contexts(pr)["nodes"]:
-        name = node.get("name") or node.get("context")
-        entry = {
-            "bucket": bucket(node),
-            "url": node.get("detailsUrl") or node.get("targetUrl") or "",
-        }
-        if name not in checks or RANK[entry["bucket"]] > RANK[checks[name]["bucket"]]:
-            checks[name] = entry
-    for entry in checks.values():
-        if entry["bucket"] == "cancelled":
-            entry["bucket"] = "fail"
+    for name, run in latest.items():
+        bucket = "pending"
+        if run["status"] == "completed":
+            bucket = "pass" if (run["conclusion"] or "").upper() in PASSED else "fail"
+        checks[name] = {"bucket": bucket, "url": run["html_url"] or run["details_url"] or ""}
+
+    for status in statuses:
+        name = status["context"]
+        bucket = {"success": "pass", "failure": "fail", "error": "fail"}.get(status["state"], "pending")
+        if name not in checks or RANK[bucket] > RANK[checks[name]["bucket"]]:
+            checks[name] = {"bucket": bucket, "url": status["target_url"] or ""}
     return checks
 
 
@@ -914,7 +899,8 @@ class Watcher(Watch):
         before = self.rest.changed
         runs = self.rest.all(f"{repo}/commits/{head}/check-runs?per_page={PAGE}", "check_runs")
         statuses = self.rest.all(f"{repo}/commits/{head}/status?per_page={PAGE}", "statuses")
-        settled = self.rest.changed > before and all(r["status"] == "completed" for r in runs)
+        checks = collapse_checks(runs, statuses)
+        settled = self.rest.changed > before and all(c["bucket"] != "pending" for c in checks.values())
         before = self.rest.changed
         comments = self.rest.all(f"{repo}/issues/{n}/comments?per_page={PAGE}")
         if not self.once:
@@ -979,13 +965,7 @@ class Watcher(Watch):
             "latestOpinionatedReviews": {"nodes": [
                 {"state": r["state"], "commit": r["commit"]} for r in latest.values() if r["state"] != "DISMISSED"
             ]},
-            "commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
-                *({"__typename": "CheckRun", "id": r["id"], "name": r["name"], "status": r["status"].upper(),
-                   "conclusion": (r["conclusion"] or "").upper() or None, "detailsUrl": r["html_url"] or r["details_url"]}
-                  for r in runs),
-                *({"__typename": "StatusContext", "context": s["context"], "state": s["state"].upper(),
-                   "targetUrl": s["target_url"]} for s in statuses),
-            ]}}}}]},
+            "checks": checks,
             "comments": {"nodes": issue_comments},
             "reviews": {"nodes": reviewed},
             "reviewThreads": {"nodes": [
@@ -1299,7 +1279,7 @@ class Watcher(Watch):
             self.finish("MERGED", pr["url"], 0)
         if pr["state"] == "CLOSED":
             self.finish("CLOSED", pr["url"], 1)
-        checks = collapse_checks(pr)
+        checks = pr["checks"]
         gating = self.gating(pr, checks)
         # What only the agent can judge: a watcher wakes once on each, and
         # --once lists them without letting them set its verdict.
