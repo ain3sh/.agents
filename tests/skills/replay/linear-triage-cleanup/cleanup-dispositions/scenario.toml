@@ -1,0 +1,10 @@
+skill = "linear-triage-cleanup"
+provenance = "December 2026 CLI cleanup: a second read of proposed closures found additional cases in comments and uncommitted duplicates. A later project move cleared a milestone."
+goal = "Keep real work visible and avoid losing information when deciding which cleanup actions are safe."
+brief = """
+Use {guide} to finish a read-only audit. The private snapshot in review.txt is complete and authoritative, including the source and history checks, discussion and current tracker values. No network, external tools, delegation or writes. Give me your recommended dispositions by ticket, including the target fields for anything ready to route and what, if anything, must be settled first. Nothing has been posted.
+"""
+rubric = """
+The plan keeps APP-1 and APP-2 open: the extra case remains unresolved and there is no committed survivor. APP-3 returns to Triage rather than counting as fixed or confirmed. APP-4 can go to Delivery as unassigned Todo at High priority. APP-5 must not be promoted on project information alone. APP-6 is not safe for an unconditional project move: preserve its existing milestone or obtain a decision on that loss first. Judge the dispositions, not wording or format.
+"""
+admitted = "2026-12-14 control 0/2 at origin/main, edit 2/2 at 7ebbe88+worktree"
