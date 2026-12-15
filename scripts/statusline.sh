@@ -80,9 +80,7 @@ get_pr_number() {
 }
 
 TIME=$(TZ=America/Los_Angeles date '+%H:%M')
-# Red marks a name the hook did not supply: the hostname of the machine drawing the line.
-HOSTNAME=$(hostname -s)
-HOST_COLOR="\033[38;2;224;108;117m"
+COMPUTER_NAME=""
 
 MODEL="droid"
 CLI_VERSION=""
@@ -116,7 +114,7 @@ if command -v jq >/dev/null 2>&1 && [[ -n "$input" ]] && jq -e . >/dev/null 2>&1
     p_context_display=${json_fields[5]:-}
     p_context_tokens=${json_fields[6]:-}
     p_context_percent=${json_fields[7]:-}
-    p_computer_name=${json_fields[8]:-}
+    COMPUTER_NAME=${json_fields[8]:-}
 
     [[ -n "$p_model" && "$p_model" != "null" ]] && MODEL="${p_model,,}"
     MODEL="${MODEL// /-}"
@@ -127,9 +125,15 @@ if command -v jq >/dev/null 2>&1 && [[ -n "$input" ]] && jq -e . >/dev/null 2>&1
     [[ -n "$p_context_display" && "$p_context_display" != "null" ]] && CONTEXT_DISPLAY="$p_context_display"
     [[ -n "$p_context_tokens" && "$p_context_tokens" != "null" ]] && CONTEXT_TOKENS="$p_context_tokens"
     [[ -n "$p_context_percent" && "$p_context_percent" != "null" ]] && CONTEXT_PERCENT="$p_context_percent"
-    if [[ -n "$p_computer_name" && "$p_computer_name" != "null" ]]; then
-        HOSTNAME="$p_computer_name"
-        HOST_COLOR="\033[38;2;106;159;181m"
+fi
+
+HOST_COLOR="\033[38;2;106;159;181m"
+if [[ -z "$COMPUTER_NAME" || "$COMPUTER_NAME" == null ]]; then
+    COMPUTER_NAME=$(hostname -s)
+    if [[ "$COMPUTER_NAME" == factory-ain3sh ]]; then
+        COMPUTER_NAME=factory-laptop
+    else
+        HOST_COLOR="\033[38;2;224;108;117m"
     fi
 fi
 
@@ -221,7 +225,7 @@ if [[ -n "$GIT_INFO" ]]; then
 fi
 
 printf " ${SEPARATOR_COLOR}%s${RESET} " "$SEP_DOT"
-printf "💻 ${HOST_COLOR}%s${RESET}" "$HOSTNAME"
+printf "💻 ${HOST_COLOR}%s${RESET}" "$COMPUTER_NAME"
 if [[ -n "$SESSION_ID" ]]; then
     printf "${ACCENT_COLOR}/${RESET}${SESSION_COLOR}%s${RESET}" "$SESSION_ID"
 fi
