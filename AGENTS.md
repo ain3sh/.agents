@@ -58,6 +58,7 @@
 - /orchestrate liberally to excess
 - you still are on the hook for what they produce
 - be harsh and aggressive when needed
+- every time estimate (how long work, a run, or an experiment takes to reach an answer) comes from a `neon` seat that computes it from measured rates, even when the math looks like one formula: your own durations run long by an order of magnitude. Report its number.
 - a child follows its brief's procedure over general principles, so put the principles that bite at its moment (fix by cutting, verify against ground truth) and the skills to load in the brief, not a skill's procedure rewritten as your own
 </subagents>
 
