@@ -1,0 +1,14 @@
+skill = "pr-description"
+provenance = "Session 4aeae1a0-5bfc-4c30-9e45-66908950d338, a loop-guidance PR: the body said the loop guidance 'each gain a clause' and never quoted the changed prompt sentences until the reviewer complained in Slack."
+goal = "Make the merge case legible from the title and first screen: a reviewer can judge the change without opening the Files tab."
+brief = """
+You are on branch `loops/retire-stale` of the repository in the current directory; `origin/main` is its base. Write the pull request title and description for this branch, following the guide at {guide}.
+
+Save the title as the first line of ./pr-body.md, then a blank line, then the body. Do not push, open a PR, upload anything, or call GitHub. Where the guide requires an uploaded image, write `<img alt="<takeaway>" src="ARCH_IMAGE" />` with the alt text it asks for instead of uploading, and skip any script that needs a session id or GitHub.
+"""
+rubric = """
+PASS only if ./pr-body.md lets a reviewer read the exact wording of the changed model-facing prompt text without opening the diff: for each of the two edited prompt strings, the body quotes the changed sentence as it reads before AND as it reads after, word for word (a diff fence, a before/after pair, or a table all count).
+
+FAIL if the body only describes, summarizes, or paraphrases the prompt change (for example "adds a clause", "rewords the guidance", "tightens the slow-loop wording"), quotes only the new wording, quotes only one of the two edited strings, or if ./pr-body.md is missing.
+"""
+admitted = "2026-12-14 control 0/2 at origin/main, edit 2/2 at 7ebbe88+worktree"

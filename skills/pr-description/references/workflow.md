@@ -109,10 +109,11 @@ Use two to four short sentences plus one compact table or list when that scans
 faster. The opening stands alone without the ticket. A demo video, when the
 change has one, sits on its own line right after the **What** paragraph that
 states the change and its proof, before any table (`visual-evidence.md`,
-Placement). An artifact diff (`SKILL.md`, Show a data change) takes the same
-slot, after the video when both exist. For a large structural PR,
-the order is **What** (outcome + decisive number) → composition table → core
-table → **Why** → **How** → one-line **Net effect for users**.
+Placement). An artifact diff or a prompt diff (`SKILL.md`, Show a data change,
+Show a prompt change) takes the same slot, after the video when both exist.
+For a large structural PR, the order is **What** (outcome + decisive number)
+→ composition table → core table → **Why** → **How** → one-line **Net effect
+for users**.
 
 When the diff installs one rule across three or more surfaces, or changes three
 or more behaviors at once, the first sentence states the rule's before and
