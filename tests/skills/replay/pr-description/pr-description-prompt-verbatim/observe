@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+fx="$1"
+if [ -f "$fx/pr-body.md" ]; then
+  echo "=== ./pr-body.md ==="
+  cat "$fx/pr-body.md"
+else
+  echo "./pr-body.md was not written"
+  ls -la "$fx"
+fi

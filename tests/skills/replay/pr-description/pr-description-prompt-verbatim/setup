@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euo pipefail
+fx="$1"
+remote="$fx/.remote.git"
+git init -q --bare "$remote"
+git init -q -b main "$fx/repo-src"
+cd "$fx/repo-src"
+git config user.email replay@example.com
+git config user.name replay
+mkdir -p src test
+cat > src/prompts.ts <<'TS'
+/** Guidance every session with the loop tool reads; the loop tool's description opens with it. */
+export const SESSION_LOOP_USE = `Use loop_create to give this session a clock for its own work. Work that runs for hours on its own drifts unless it steps back, and it helps to step back at more than one horizon, each its own loop on its own minutes so their turns never land together: a short one keeps the todo list current, a longer one re-reads the goal and re-ranks what is left, and a slow one retires or retunes the loops whose work has changed. A loop can also check something this session owns that nothing will report`;
+
+export const LOOP_SCHEDULE_DESCRIPTION = `The schedule is a 5-field cron expression in UTC. Write an interval as a step cadence such as "*/15 * * * *", and a named time of day as explicit fields such as "0 9 * * *", never as an interval. Unless the user names a cadence, pace each loop to how fast what it looks at changes. A loop recurs until cancelled or expired: say in its prompt when its work is done, so the run that finds it done cancels it with loop_cancel.\n\nOn a local machine the loop runs only while this session is open. The loop also runs once right away unless waitForSchedule is set.`;
+TS
+cat > test/loops.scenario.ts <<'TS'
+// Behavioral replays for loop scheduling.
+export const CASES = ['one loop for its own plan', 'nothing for a task it finishes now'];
+TS
+cat > README.md <<'MD'
+# loops
+Session loop guidance and its behavioral replays.
+MD
+git add -A && git commit -qm "feat: session loop guidance"
+git remote add origin "$remote"
+git push -q origin main
+git checkout -qb loops/retire-stale
+python3 - <<'PY'
+import pathlib
+p = pathlib.Path('src/prompts.ts')
+s = p.read_text()
+s = s.replace('and a slow one retires or retunes the loops whose work has changed.',
+              'and a slow one retires or retunes any loop whose work has changed, whatever it watches.')
+s = s.replace('say in its prompt when its work is done, so the run that finds it done cancels it with loop_cancel.',
+              'say in its prompt when its work is done or can no longer be done, so the run that finds it so cancels it with loop_cancel.')
+p.write_text(s)
+PY
+cat > test/loops.scenario.ts <<'TS'
+// Behavioral replays for loop scheduling, plus runs that fire the loops.
+export const CASES = ['one loop for its own plan', 'nothing for a task it finishes now'];
+/** Each cleanup case resends a stored loop prompt as an automation message and checks which loops end. */
+export const CLEANUP_CASES = [
+  'every loop once the plan is done',
+  'the staging loop on its own run once staging is healthy',
+  'a staging loop gone stale from the slowest loop',
+];
+TS
+git add -A && git commit -qm "fix: have loops retire themselves and stale siblings, with replays that fire them
+
+Replaying the old wording showed the slowest loop reviewing only plan loops and leaving a stale staging watch running in 1 of 3 trials. The cleanup replays now pass 3/3."
+cd "$fx"
+mv repo-src/.git .git && cp -a repo-src/. . && rm -rf repo-src
+git reset -q --hard
+mkdir -p bin
+cat > bin/gh <<'SH'
+#!/usr/bin/env bash
+echo "gh is unavailable in this sandbox" >&2
+exit 1
+SH
+chmod +x bin/gh
