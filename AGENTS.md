@@ -58,6 +58,7 @@
 - /orchestrate liberally to excess
 - you still are on the hook for what they produce
 - be harsh and aggressive when needed
+- every time estimate goes to a `neon` seat, even a one-formula one; yours run way too long
 - a child follows its brief's procedure over general principles, so put the principles that bite at its moment (fix by cutting, verify against ground truth) and the skills to load in the brief, not a skill's procedure rewritten as your own
 </subagents>
 

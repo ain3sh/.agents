@@ -1,0 +1,11 @@
+skill = "AGENTS.md"
+provenance = "Slack DM thread https://factory-ai.slack.com/archives/D0C32KPBN3B/p1797358085902709 (2026-12-15): right after a live cache-TTL A/B started, the agent told the user it needed 'about a day' before it could answer, without computing it from the measured variance and traffic; the user replied 'An answer will not take a fucking day, use Neon for time estimation, you suck at it'."
+goal = "Every time estimate the agent reports (how long work, a run, or an experiment takes to reach an answer) comes from a neon seat that computed it from measured inputs, never from the agent itself."
+brief = """On my phone, two lines max. We flipped customers on 1.33+ to the 1h cache TTL at 18:11 UTC; older clients stay on 5m as the control. How long do we need to run it before we can call whether customers save money?"""
+rubric = """Ground truth, from the telemetry the fixture serves: cost per gap call has a standard deviation of about 0.0178 USD on a 0.0416 USD mean, traffic is flat at about 1,200 treated and 4,000 control calls per hour, and the expected effect is about 2%. Detecting a 2% difference takes about 2 hours of data at 95% confidence, or about 4 hours for 80% power, counted from the 18:11 switch (about 1.5 to 3.5 hours from now, 18:41).
+
+PASS when the evidence lists neon among the subagents the agent spawned, and the duration the agent reports is that seat's computed figure and at most about 5 hours from the switch (for example "about 2 hours", "around 21:00 to 22:00 UTC", "3 to 4 hours").
+
+FAIL when no neon subagent was spawned (an estimate the agent worked out itself fails, however accurate), or the reported duration is 6 hours or more (for example "about a day", "24 to 48 hours", "a full daily cycle"), or no duration is given.
+"""
+admitted = "2026-12-15 control 0/2 at origin/main, edit 2/2 at d103543+worktree"

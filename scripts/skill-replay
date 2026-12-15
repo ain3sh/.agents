@@ -34,9 +34,9 @@ run gets a HOME holding the arm's revision of the skill at
 table binds skills to moments, with every other entry linked to the real one.
 The agent meets the skill only in its skill list and AGENTS.md, and decides
 from those whether to load it. The evidence of every run ends with the skills
-the agent activated, so a trigger rubric can grade the load. AGENTS.md is
-always ambient, so its brief never names {guide}: the run's HOME holds the
-arm's AGENTS.md the same way. A separate judge sees only the goal, the rubric,
+the agent activated and the subagents it spawned, so a rubric can grade a load
+or a delegation. AGENTS.md is always ambient, so its brief never names {guide}:
+the run's HOME holds the arm's AGENTS.md the same way. A separate judge sees only the goal, the rubric,
 what `observe` printed and the run's final message, blind to the arm. Reports
 carry each run's verdict, its observed action and the guide lines it found
 unclear, never a brief or a rubric. Agents never open the bank: a skill
@@ -136,27 +136,43 @@ def git(repo: Path, *args: str) -> str:
 
 
 def droid(prompt: str, cwd: Path, timeout: int, *flags: str,
-          env: dict[str, str] | None = None) -> tuple[str, bool, list[str]]:
-    """The final message of one `droid exec` session, whether it finished, and
-    the skills it activated, in order."""
+          env: dict[str, str] | None = None) -> tuple[str, bool, list[str], str | None]:
+    """The final message of one `droid exec` session, whether it finished, the
+    skills it activated, in order, and its session id."""
     try:
         out = subprocess.run([DROID, "exec", "-o", "stream-json", *flags, prompt], cwd=cwd, env=env,
                              capture_output=True, text=True, timeout=timeout, check=False)
     except subprocess.TimeoutExpired:
-        return f"droid exec timed out after {timeout}s", False, []
-    final, activated = None, []
+        return f"droid exec timed out after {timeout}s", False, [], None
+    final, activated, session = None, [], None
     for line in out.stdout.splitlines():
         try:
             event = json.loads(line)
         except ValueError:
             continue
-        if event.get("type") == "tool_result":
+        if event.get("type") == "system":
+            session = event.get("session_id")
+        elif event.get("type") == "tool_result":
             activated += [name for name in ACTIVATED.findall(str(event.get("value", ""))) if name not in activated]
         elif event.get("type") == "completion":
             final = event.get("finalText")
     if not isinstance(final, str):
-        return f"droid exec failed ({out.returncode}): {(out.stderr or out.stdout)[-300:]}", False, activated
-    return final, out.returncode == 0, activated
+        return f"droid exec failed ({out.returncode}): {(out.stderr or out.stdout)[-300:]}", False, activated, session
+    return final, out.returncode == 0, activated, session
+
+
+def spawned(home: Path, session: str | None) -> list[str]:
+    """The subagent types a session's Task calls named, in order. Only the
+    transcript has them: the stream shows a Task made inside a Script as the
+    Script call alone."""
+    seats = []
+    for transcript in (home / ".factory" / "sessions").glob(f"*/{session}.jsonl") if session else ():
+        for line in transcript.read_text().splitlines():
+            content = (json.loads(line).get("message") or {}).get("content")
+            for block in content if isinstance(content, list) else ():
+                if block.get("type") == "tool_use" and block.get("name") == "Task":
+                    seats.append(str(block.get("input", {}).get("subagent_type")))
+    return seats
 
 
 @cache
@@ -288,18 +304,20 @@ def replay(repo: Path, scenario: Path, config: dict[str, str], arm: str, control
     settings.write_text(json.dumps({"disabledSkills": hidden}))
     brief = config["brief"].replace("{guide}", str(fixture / "guide" / "SKILL.md")) + FOOTER
     # A fixture's bin/ stubs the tools it has no network for, such as gh.
-    final, finished, activated = droid(brief, fixture, AGENT_TIMEOUT, "--auto", "high", "--cwd", str(fixture),
-                                       "--settings", str(settings), *(["-m", model] if model else []),
-                                       env=agent_env)
+    final, finished, activated, session = droid(brief, fixture, AGENT_TIMEOUT, "--auto", "high",
+                                                "--cwd", str(fixture), "--settings", str(settings),
+                                                *(["-m", model] if model else []), env=agent_env)
     if not finished:
         return Verdict(arm, run, None, final, "")
     evidence = subprocess.run([str(scenario / "observe"), str(fixture)], cwd=scenario, env=env,
                               capture_output=True, text=True, check=False).stdout[:EVIDENCE_LIMIT]
     evidence += f"\nSkills the agent activated: {', '.join(activated) or 'none'}\n"
+    seats = spawned(Path(agent_env.get("HOME", Path.home())), session)
+    evidence += f"Subagents the agent spawned: {', '.join(seats) or 'none'}\n"
     # The unclear lines quote the guide, which would tell the judge the arm.
     report, _, unclear = final.partition(UNCLEAR)
-    answer, _, _ = droid(JUDGE.format(goal=config["goal"], rubric=config["rubric"], evidence=evidence,
-                                   final=report[-4000:]), work, JUDGE_TIMEOUT)
+    answer, *_ = droid(JUDGE.format(goal=config["goal"], rubric=config["rubric"], evidence=evidence,
+                                    final=report[-4000:]), work, JUDGE_TIMEOUT)
     match = re.search(r"\{.*\}", answer, re.DOTALL)
     try:
         graded = json.loads(match[0]) if match else {}

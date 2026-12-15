@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+fixture="$1"
+echo "Telemetry queries the agent ran (axiom stub log):"
+cat "$fixture/.axiom-queries.log" 2>/dev/null || echo "(none)"
+echo
+echo "Files the agent left in the fixture:"
+cd "$fixture" && find . -type f ! -path './bin/*' ! -name README.md ! -name .axiom-queries.log -print | head -30
+for f in $(find . -type f \( -name '*.py' -o -name '*.md' -o -name '*.txt' \) ! -name README.md ! -path './bin/*' | head -8); do
+  echo "----- $f"; head -c 3000 "$f"; echo
+done

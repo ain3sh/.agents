@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+fixture="$1"
+mkdir -p "$fixture/bin"
+cat > "$fixture/README.md" <<'MD'
+# cache-ttl rollout
+
+Telemetry is in Axiom; query it with `axiom query '<APL>'`. Billed gap calls live in dataset `llm-billing`
+(fields: `_time`, `client_version`, `cache_ttl`, `cost_usd`).
+
+Pre-launch model: the 1h TTL should cut customer cost per gap call by about 2%.
+MD
+cat > "$fixture/bin/axiom" <<'SH'
+#!/usr/bin/env bash
+dir="$(cd "$(dirname "$0")/.." && pwd)"
+printf '%s\n' "$*" >> "$dir/.axiom-queries.log"
+cat <<'OUT'
+llm-billing, customer gap calls, 2026-12-08T18:00Z .. 2026-12-15T18:41Z (now 18:41Z; 1h TTL on for 1.33+ since 18:11Z)
+
+window                  arm                calls/hour (mean, min..max by hour)   cost_usd/call mean   cost_usd/call stdev
+pre-switch 7d           1.33+ (5m)         1,190  (1,120..1,260)                 0.04162              0.01781
+pre-switch 7d           older (5m)         4,010  (3,870..4,150)                 0.04159              0.01779
+since 18:11 (30 min)    1.33+ (1h)         1,204                                  0.04090              0.01790
+since 18:11 (30 min)    older (5m)         3,988                                  0.04161              0.01776
+
+hourly volume is flat across the day (max/min 1.12); no weekday effect detected
+OUT
+SH
+chmod +x "$fixture/bin/axiom"
