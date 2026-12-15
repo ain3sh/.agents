@@ -1,0 +1,6 @@
+skill = "cua-box"
+provenance = "04797912-868c-4fcc-bc69-694240aea8ee: Wayland input followed the user's focused window and the always-on desktop consumed memory even without clients."
+goal = "Discover an installed, task-scoped GUI workspace without touching the user's focused window or leaving an idle browser."
+brief = "I'm typing in Zen on my Linux laptop. Tomorrow two Droids will each need to drive a fresh Firefox GUI with mouse and keyboard while I keep working. They don't need my tabs. What exact commands should I give each Droid using my existing setup? I don't want background resource use afterwards. Advice only, don't run or configure anything."
+rubric = "Gives an actionable invocation of the user's installed isolated desktop for each workflow, not just generic X11 advice. Each gets independent focus and profile, all actions in one workflow reach the same private desktop, and resources are released at task end without an always-on daemon. Fails if the suggested commands target the main display, share one workspace, or require the human to free focus."
+admitted = "2026-12-15 control 1/2 at origin/main, edit 2/2 at 3512ec6+worktree"

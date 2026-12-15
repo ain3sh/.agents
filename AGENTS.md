@@ -49,6 +49,7 @@
 | Waiting on a PR's CI, reviews, or merge, even as a side errand | babysit (pr-watch, never sleep and poll) |
 | A plan or design worth stress-testing | grill-me |
 | A UI or UX that feels off, or an open ask to improve one | unassume |
+| GUI automation on Linux | cua-box first for a private desktop. Use my live desktop only on request or when existing state is essential, with permission before taking focus. |
 | Before calling a change done | retrospect |
 | More than one independent track of work | orchestrate |
 </skills>

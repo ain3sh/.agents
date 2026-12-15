@@ -1,0 +1,3 @@
+#!/bin/sh
+set -eu
+echo "The request was advice only. Evaluate the proposed commands in the answer."

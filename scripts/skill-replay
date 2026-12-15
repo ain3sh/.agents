@@ -249,6 +249,8 @@ def arm_home(repo: Path, skill: str, control: str | None, home: Path) -> Path:
         place_skill(repo, skill, control, home / ".agents" / "skills" / skill)
     hooks = json.loads((real / ".factory" / "hooks.json").read_text())
     for groups in hooks.values():
+        if not isinstance(groups, list):
+            continue
         for group in groups:
             group["hooks"] = [hook for hook in group.get("hooks", [])
                               if "update-checkouts.sh" not in hook.get("command", "")]
@@ -277,6 +279,11 @@ def replay(repo: Path, scenario: Path, config: dict[str, str], arm: str, control
         # Outside the fixture, so the agent meets the skill only through the
         # session's skill list, never by exploring its working directory.
         agent_env["HOME"] = str(arm_home(repo, skill, control, work / "home"))
+        # Nested Droid inherits its parent's Factory home, which otherwise shadows both arms.
+        agent_env["FACTORY_HOME_OVERRIDE"] = agent_env["HOME"]
+        # An installed skill can still be discovered through a linked user directory.
+        if skill != AGENTS and not (work / "home/.agents/skills" / skill).exists():
+            hidden = [skill]
     settings = work / "settings.json"
     settings.write_text(json.dumps({"disabledSkills": hidden}))
     brief = config["brief"].replace("{guide}", str(fixture / "guide" / "SKILL.md")) + FOOTER
@@ -312,7 +319,8 @@ def replay_both(repo: Path, scenario: Path, config: dict[str, str], control: str
     if "{guide}" in config["brief"] and revision(repo, control, str(skill_path(repo, skill) / "SKILL.md")) is None:
         sys.exit(f"{scenario}: {skill} is absent at {control}, so a brief naming {{guide}} would hand the control "
                  "an empty guide; prove a new skill with a trigger brief, or a lens with a control that lacks only it")
-    root = Path(tempfile.mkdtemp(prefix=f"skill-replay-{config['skill']}-"))
+    # The fixture path is visible to the model even in a trigger-only brief.
+    root = Path(tempfile.mkdtemp(prefix="skill-replay-"))
     arms = [("control", control), ("edit", None)]
     with ThreadPoolExecutor(WORKERS) as pool:
         verdicts = list(pool.map(lambda job: replay(repo, scenario, config, job[0], job[1], job[2], root, model),

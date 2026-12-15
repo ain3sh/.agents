@@ -1,0 +1,398 @@
+#!/usr/bin/env python3
+"""Run a command, viewer or stdio MCP client with a private Linux desktop."""
+
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import select
+import shutil
+import signal
+import subprocess as sp
+import sys
+import tempfile
+import time
+from contextlib import ExitStack, contextmanager
+
+
+HOME = Path.home()
+DATA = HOME / ".local/share/cua-box"
+STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "cua-box"
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR")
+ROOT = Path(RUNTIME) / "cua-box" if RUNTIME else Path(f"/tmp/cua-box-{os.getuid()}")
+WM = """<JWM>
+  <Desktops width="1" height="1"/>
+  <FocusModel>click</FocusModel>
+  <Group><Class>firefox*</Class><Type>normal</Type><Option>maximized</Option></Group>
+  <Key mask="A" key="Tab">nextstacked</Key>
+  <Key mask="A" key="F4">close</Key>
+  <Key mask="A" key="F10">maximize</Key>
+</JWM>"""
+
+
+def tool(name):
+    candidates = ["firefox-esr", name] if name == "firefox" else [name]
+    for candidate in candidates:
+        for directory in [HOME / ".local/bin", DATA, *os.get_exec_path()]:
+            path = Path(directory) / candidate
+            if path == HOME / ".agents/scripts/cua-driver":
+                continue
+            if path.is_file() and os.access(path, os.X_OK):
+                return str(path.absolute())
+    raise SystemExit(f"cua-box: missing {name}")
+
+
+def name(value):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", value):
+        raise argparse.ArgumentTypeError(
+            "use 1–32 letters, digits, underscores or hyphens"
+        )
+    return value
+
+
+@contextmanager
+def exclusive(directory):
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SystemExit(f"cua-box: busy: {directory}") from None
+        yield
+    finally:
+        os.close(fd)
+
+
+def stop(process):
+    if process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=3)
+        except sp.TimeoutExpired:
+            process.kill()
+            process.wait()
+
+
+def desktop(stack, directory, profile, viewer, landing):
+    browser_home = (
+        directory
+        if not profile
+        else STATE
+        if profile == "personal"
+        else STATE / "profiles" / profile
+    )
+    if profile:
+        stack.enter_context(exclusive(browser_home))
+    env = os.environ.copy()
+    for key in (
+        "WAYLAND_DISPLAY",
+        "WAYLAND_SOCKET",
+        "AT_SPI_BUS_ADDRESS",
+        "SESSION_MANAGER",
+        "DBUS_SESSION_BUS_ADDRESS",
+        "XDG_CURRENT_DESKTOP",
+        "DISPLAY",
+    ):
+        env.pop(key, None)
+    env.update(
+        XAUTHORITY=str(directory / "auth"),
+        XDG_RUNTIME_DIR=str(directory),
+        XDG_SESSION_TYPE="x11",
+        GDK_BACKEND="x11",
+        QT_QPA_PLATFORM="xcb",
+        MOZ_ENABLE_WAYLAND="0",
+        CUA_BOX_DIR=str(directory),
+    )
+    env["PATH"] = f"{Path(__file__).resolve().parent}:{env['PATH']}"
+
+    def launch(program, *args, output=sp.DEVNULL, extra=None):
+        proc = sp.Popen(
+            [tool(program), *args],
+            env=env | (extra or {}),
+            stdin=sp.DEVNULL,
+            stdout=output,
+            stderr=log,
+            start_new_session=True,
+        )
+        stack.callback(stop, proc)
+        return proc
+
+    def announced(program, *args):
+        proc = launch(program, *args, output=sp.PIPE)
+        if not select.select([proc.stdout], [], [], 10)[0]:
+            raise SystemExit(f"cua-box: {program} start timed out")
+        line = proc.stdout.readline().decode().strip()
+        if not line:
+            raise SystemExit(f"cua-box: {program} failed to start")
+        return line
+
+    log = stack.enter_context((directory / "startup.log").open("wb"))
+    cookie = secrets.token_hex(16)
+
+    def authorize(display):
+        sp.run(
+            [tool("xauth"), "-q"],
+            env=env,
+            input=f"add {display} . {cookie}\n",
+            text=True,
+            check=True,
+            stderr=log,
+        )
+
+    # Xvfb reads the cookie before allocating a display; X clients need its actual number.
+    authorize(":0")
+    number = announced(
+        "Xvfb",
+        "-displayfd",
+        "1",
+        "-screen",
+        "0",
+        "1920x1080x24",
+        "-nolisten",
+        "tcp",
+        "-auth",
+        env["XAUTHORITY"],
+        "-noreset",
+    )
+    env["DISPLAY"] = f":{int(number)}"
+    authorize(env["DISPLAY"])
+    env["DBUS_SESSION_BUS_ADDRESS"] = announced(
+        "dbus-daemon", "--session", "--nofork", "--print-address=1"
+    )
+    config = directory / "jwm.xml"
+    config.write_text(WM)
+    processes = [
+        launch("jwm", "-f", config),
+        launch(
+            "cua-driver",
+            "serve",
+            "--socket",
+            directory / "driver.sock",
+            "--pid-file",
+            directory / "driver.pid",
+        ),
+    ]
+    sockets = [directory / "driver.sock"]
+    if viewer:
+        sockets.append(directory / "view.sock")
+        processes.append(
+            launch(
+                "x0vncserver",
+                "-rfbport=-1",
+                f"-rfbunixpath={sockets[-1]}",
+                "-SecurityTypes=None",
+                "-desktop=CUA Desktop",
+                "-AlwaysShared",
+                "-AcceptCutText=0",
+                "-SendCutText=0",
+                "-AcceptSetDesktopSize=0",
+            )
+        )
+    firefox = browser_home / "firefox"
+    firefox.mkdir(exist_ok=True)
+    browser = launch(
+        "firefox",
+        "--no-remote",
+        "--profile",
+        firefox,
+        landing,
+        extra={"HOME": str(browser_home)},
+    )
+    processes.append(browser)
+    wmctrl = tool("wmctrl")
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline:
+        for proc in processes:
+            if proc.poll() is not None:
+                raise SystemExit(
+                    f"cua-box: {proc.args[0]} exited during startup ({proc.returncode})"
+                )
+        if all(s.is_socket() for s in sockets):
+            windows = sp.run([wmctrl, "-lx"], env=env, capture_output=True, text=True)
+            if "navigator.firefox" in windows.stdout.lower():
+                break
+        time.sleep(0.1)
+    else:
+        raise SystemExit("cua-box: desktop startup timed out")
+
+    @stack.callback
+    def close_window():
+        if browser.poll() is None:
+            sp.run(
+                [wmctrl, "-x", "-c", "Navigator.firefox"],
+                env=env,
+                stderr=log,
+                timeout=3,
+            )
+            try:
+                browser.wait(timeout=5)
+            except sp.TimeoutExpired:
+                pass
+
+    return env
+
+
+def client(args, env):
+    directory = Path(env["CUA_BOX_DIR"])
+    if args.action in ("view", "watch"):
+        command = [
+            tool("vncviewer"),
+            f"-ViewOnly={int(args.action == 'watch')}",
+            "-RemoteResize=0",
+            "-SendClipboard=0",
+            "-AcceptClipboard=0",
+            "-Shared=1",
+            directory / "view.sock",
+        ]
+        env = os.environ
+    elif args.action == "run":
+        command = args.argv
+    elif args.action == "mcp":
+        command = [tool("cua-driver"), "mcp", "--socket", directory / "driver.sock"]
+    else:
+        command = [
+            tool("cua-driver"),
+            "call",
+            "--socket",
+            directory / "driver.sock",
+            *args.argv,
+        ]
+    proc = sp.Popen(command, env=env)
+    try:
+        return proc.wait()
+    finally:
+        stop(proc)
+
+
+def smoke(env):
+    def call(action, **params):
+        return json.loads(
+            sp.check_output(
+                [
+                    tool("cua-driver"),
+                    "call",
+                    "--socket",
+                    Path(env["CUA_BOX_DIR"]) / "driver.sock",
+                    action,
+                    json.dumps(params),
+                ],
+                env=env,
+                timeout=10,
+            )
+        )
+
+    size = call("get_screen_size")
+    if (size["width"], size["height"]) != (1920, 1080):
+        raise SystemExit("cua-box: unexpected screen size")
+    target = {"kind": "desktop", "display_id": "primary"}
+    call("press_key", target=target, key="l", modifiers=["ctrl"])
+    call("type_text", target=target, text="about:robots\n")
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        if any("Klaatu" in w["title"] for w in call("list_windows")["windows"]):
+            return 0
+        time.sleep(0.2)
+    raise SystemExit("cua-box: private Firefox did not respond to keyboard input")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--session", type=name, help="name a run for an attached viewer"
+    )
+    parser.add_argument(
+        "--profile",
+        type=name,
+        help="retain a named Firefox profile (default: temporary)",
+    )
+    parser.add_argument(
+        "action", choices=["doctor", "smoke", "run", "call", "mcp", "view", "watch"]
+    )
+    parser.add_argument("argv", nargs=argparse.REMAINDER)
+    args = parser.parse_args()
+    if bool(args.argv) != (args.action in ("run", "call")):
+        parser.error(
+            "run needs a command; call needs a tool; other actions take no arguments"
+        )
+    if args.action == "doctor":
+        for program in (
+            "Xvfb",
+            "xauth",
+            "dbus-daemon",
+            "jwm",
+            "wmctrl",
+            "firefox",
+            "cua-driver",
+        ):
+            print(f"{program}: {tool(program)}")
+        print(
+            "local viewer:",
+            "available"
+            if shutil.which("vncviewer") and shutil.which("x0vncserver")
+            else "not installed",
+        )
+        return 0
+    if args.action == "call":
+        if any(arg.split("=")[0] == "--socket" for arg in args.argv):
+            parser.error("call always uses the private desktop socket")
+        if (
+            not os.environ.get("CUA_BOX_DIR")
+            or not (Path(os.environ["CUA_BOX_DIR"]) / "driver.sock").is_socket()
+        ):
+            parser.error("call requires an active cua-box run")
+        return client(args, os.environ)
+    os.umask(0o077)
+    ROOT.mkdir(parents=True, exist_ok=True)
+    if (
+        ROOT.is_symlink()
+        or ROOT.stat().st_uid != os.getuid()
+        or ROOT.stat().st_mode & 0o077
+    ):
+        parser.error(f"unsafe runtime directory: {ROOT}")
+    viewer = args.action in ("view", "watch")
+    if args.session and viewer:
+        if args.profile:
+            parser.error("specify --profile on the owner, not an attached viewer")
+        path = ROOT / args.session
+        if not (path / "view.sock").is_socket():
+            parser.error("named desktop is not ready")
+        return client(args, {"CUA_BOX_DIR": str(path)})
+    if args.action == "smoke" and (args.profile or args.session):
+        parser.error("smoke uses a fresh temporary desktop")
+    with ExitStack() as stack:
+        if args.session:
+            directory = ROOT / args.session
+            try:
+                directory.mkdir()
+            except FileExistsError:
+                parser.error("session name is busy")
+            stack.callback(shutil.rmtree, directory)
+        else:
+            directory = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=ROOT)))
+        env = desktop(
+            stack,
+            directory,
+            args.profile,
+            viewer or bool(args.session),
+            "https://app.factory.ai/" if viewer else "about:blank",
+        )
+        result = smoke(env) if args.action == "smoke" else client(args, env)
+    if args.action == "smoke":
+        if directory.exists():
+            raise SystemExit("cua-box: desktop was not released")
+        print("OK: 1920x1080, Firefox input, desktop closed")
+    return result
+
+
+def terminate(signum, _frame):
+    raise SystemExit(128 + signum)
+
+
+if __name__ == "__main__":
+    for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        signal.signal(sig, terminate)
+    sys.exit(main())
