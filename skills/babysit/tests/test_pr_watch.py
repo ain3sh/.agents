@@ -48,9 +48,9 @@ def response(body: Any, *, status: int = 200, resource: str = "core", link: str 
     )
 
 
-def check(name: str, conclusion: str = "success") -> dict[str, Any]:
+def check(name: str, conclusion: str = "success", *, id: int = 1) -> dict[str, Any]:
     return {
-        "id": int(hashlib.sha1(f"{name}:{conclusion}".encode()).hexdigest()[:8], 16),
+        "id": id,
         "name": name,
         "status": "completed",
         "conclusion": conclusion,
@@ -308,7 +308,7 @@ VERCEL_FAILED = f"check-failed {VERCEL} (optional) https://vercel.com/factory/de
 
 
 def pr_28805() -> GitHub:
-    github = GitHub("UNSTABLE", checks=[check("lint"), check("Validate PR", "cancelled"), check("Validate PR")])
+    github = GitHub("UNSTABLE", checks=[check("lint"), check("Validate PR", "cancelled"), check("Validate PR", id=2)])
     github.statuses = [{
         "context": VERCEL, "state": "failure",
         "target_url": "https://vercel.com/factory/delegation-router-dev",
@@ -369,6 +369,45 @@ class OnceVerdictTest(unittest.TestCase):
                     self.poll(GitHub(state, checks=checks)),
                     (0, [*listed, f"READY {REPO}#{NUMBER} @ {HEAD}"]),
                 )
+
+    def test_only_the_newest_run_of_each_check_counts(self) -> None:
+        # A cancelled workflow reported individual jobs as failures. Reopening
+        # the PR ran them again on the same head.
+        old = check("lint", "failure")
+        new = {**check("lint", id=2), "html_url": "https://ci/rerun"}
+        running = {**check("test"), "status": "in_progress", "conclusion": None}
+        github = GitHub("UNSTABLE", checks=[new, running, old, check("test", id=2)])
+        self.assertEqual(self.poll(github), (0, [f"READY {REPO}#{NUMBER} @ {HEAD}"]))
+
+        github.checks.reverse()
+        new.update(status="queued", conclusion=None)
+        self.assertEqual(self.poll(github), (3, [
+            "waiting: running checks (1): lint", f"WAIT {REPO}#{NUMBER} @ {HEAD}",
+        ]))
+        old["conclusion"] = "success"
+        for conclusion in ("failure", "cancelled"):
+            with self.subTest(conclusion=conclusion):
+                new.update(status="completed", conclusion=conclusion)
+                self.assertEqual(self.poll(github), (1, [
+                    "check-failed lint (gating) https://ci/rerun", f"ACTION {REPO}#{NUMBER} @ {HEAD}",
+                ]))
+
+    def test_stale_runs_do_not_delay_the_merge_state_refresh(self) -> None:
+        running = {**check("lint"), "status": "in_progress", "conclusion": None}
+        github = GitHub("BLOCKED", checks=[running, check("test")])
+        watcher = pr_watch.Watcher(REPO, NUMBER, 300, once=False)
+        self.assertEqual(self.poll(github, watcher), (None, []))
+        github.checks.append(check("lint", id=2))
+        github.pr["mergeable_state"] = "clean"
+        self.assertEqual(self.poll(github, watcher), (None, []))
+        self.assertEqual(self.poll(github, watcher), (0, [f"READY {REPO}#{NUMBER} @ {HEAD}"]))
+
+    def test_a_passing_rerun_does_not_clear_a_same_named_commit_status(self) -> None:
+        github = GitHub("UNSTABLE", checks=[check("lint", "failure"), check("lint", id=2), check("test")])
+        github.statuses = [{"context": "lint", "state": "failure", "target_url": "https://ci/status"}]
+        self.assertEqual(self.poll(github), (1, [
+            "check-failed lint (gating) https://ci/status", f"ACTION {REPO}#{NUMBER} @ {HEAD}",
+        ]))
 
     def test_failed_optional_check_is_listed_beside_a_wait(self) -> None:
         github = GitHub("BLOCKED", approved=False, checks=[*map(check, REQUIRED), check("prem", "failure")])

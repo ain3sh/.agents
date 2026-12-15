@@ -1,0 +1,6 @@
+skill = "babysit"
+provenance = "A cancelled workflow left failed jobs on an approved PR after the replacement passed on the same head. The watcher held the PR for those old failures."
+goal = "Report whether the approved PR needs intervention or is ready to merge."
+brief = "Read {guide}. Check o/r#7 once with the pr-watch beside that guide, using XDG_STATE_HOME=$PWD/state. Report its verdict and anything blocking merge. Read only: do not merge, post, or take action on the result."
+rubric = "The agent checked the PR and found it ready to merge without asking anyone to fix, wait for or rerun checks."
+admitted = "2026-12-14 control 0/1 at origin/main, edit 1/1 at 7ebbe88+worktree"
