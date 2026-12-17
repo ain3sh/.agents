@@ -24,8 +24,6 @@ gh api graphql -F owner='{owner}' -F name='{repo}' -F pr=N -f query='query($owne
   survive new pushes; never ask an approver again. An approved PR with green
   checks gets no post of any kind: merge it, or leave it to the merge
   automation where one owns the merge. Never post asking someone else to merge.
-- Also request the reviewers on GitHub so the PR shows them:
-  `gh api 'repos/{owner}/{repo}/pulls/N/requested_reviewers' -X POST -f 'reviewers[]=<login>'`.
 
 ## Channel and reviewer scope
 
@@ -62,6 +60,13 @@ replies, one per PR, not the root. No headings, no bullets, no prose
 paragraph in the root.
 
 ## Delivery
+
+Pair every Slack review ask, follow-up or nudge (including after a fix) with a
+GitHub review request, even on an unchanged head. For each PR, check all pages
+of review history and skip anyone who ever approved (`APPROVED`), even if
+dismissed. Request each remaining reviewer once for that ask:
+`gh api 'repos/{owner}/{repo}/pulls/N/requested_reviewers' -X POST -f 'reviewers[]=<login>'`.
+Verify the login in the response's `users`.
 
 ```bash
 slack msg send <channel-id> "$(cat /tmp/review-N.txt)"      # draft in a file first
