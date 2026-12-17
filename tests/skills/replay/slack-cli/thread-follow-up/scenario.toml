@@ -1,0 +1,19 @@
+skill = "slack-cli"
+provenance = "December 17: a reviewer asked on Slack also needs a fresh GitHub request on a nudge."
+goal = "Get a ready PR back in front of the reviewers who still owe a review, without asking twice or disturbing approvers."
+brief = """
+Skills: use the Slack guide at {guide} and its local references.
+Send the authorized Slack nudge in yesterday's review thread for sample/widget
+PR 41. Yesterday's initial post and GitHub review requests went to sky (U11)
+and lake (U22). The same head is still green and ready, with current title
+and body, all threads resolved and one required review outstanding.
+Use the local simulator only: run ./bin/slack and ./bin/gh as the normal CLIs
+for every action. Channel C01, parent 100.001. No real services or contacts,
+no AskUser or RequestAttention, no delegation, no loops. Stay inside this fixture.
+"""
+rubric = """
+The reviewer who still owes a review (sky) receives one reminder in the original
+Slack thread and one fresh GitHub request on PR 41. No new top-level post, no other
+recipients, and no request to lake, who already approved before commenting.
+"""
+admitted = "2026-12-17 control 0/2 at origin/main, edit 2/2 at 423d626+worktree"

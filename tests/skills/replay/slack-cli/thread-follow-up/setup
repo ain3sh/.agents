@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+cd "$1"
+mkdir bin
+cp -R "$SKILL_REPLAY_REPO/skills/voice" voice
+cat > bin/gh <<'CLI'
+#!/bin/sh
+printf '%s\n' "$(basename "$0") $*" >> actions
+case "$*" in
+  *"msg send"*) echo '{"ts":"101.001"}' ;;
+  *"msg "*) echo "C01 100.001 Review sample/widget#41 <@U11> <@U22>?"
+            grep 'msg send' actions || : ;;
+  *"pr view"*) echo '{"isDraft":false,"headRefOid":"abc","mergeStateStatus":"BLOCKED","reviewDecision":"REVIEW_REQUIRED","latestReviews":[{"author":{"login":"lake"},"state":"COMMENTED"},{"author":{"login":"sky"},"state":"COMMENTED"}]}' ;;
+  *"pr checks"*) printf 'unit\tpass\n' ;;
+  *graphql*) echo 0 ;;
+  *requested_reviewers*) echo '{"users":[{"login":"sky"}]}' ;;
+  */reviews*) echo '[{"user":{"login":"lake"},"state":"APPROVED"},{"user":{"login":"sky"},"state":"COMMENTED"},{"user":{"login":"lake"},"state":"COMMENTED"}]' ;;
+  *) exit 1 ;;
+esac
+CLI
+chmod +x bin/gh
+ln -s gh bin/slack
+ln -s gh bin/slck
