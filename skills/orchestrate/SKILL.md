@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: "Load once user-given objective received, and for refreshers before subagent delegations."
+description: "Load on a new objective and before delegating, steering an agent, or drafting or revising whoami/*, including after compaction."
 ---
 
 # Orchestrate
@@ -96,6 +96,9 @@ seat cannot learn itself; every how you add is your guess overriding both.
 - Name the skills for the seat's moments (quality-ship's `run-check` for
   checks, babysit for PR waits) instead of restating their procedure: a
   procedure in the brief overrides the skill with a worse copy.
+  Workstream leads: when a seat gets it wrong, point it at the skill.
+  If the skill got it wrong, fix it via /update-skill. Never copy its
+  checklist into `whoami/*` or a steer.
 
 ## Rules
 
