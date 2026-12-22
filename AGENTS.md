@@ -56,11 +56,11 @@
 </skills>
 
 <subagents>
-- /orchestrate liberally to excess
+- /orchestrate liberally to excess. Workstream leads: load it before delegating (`SpawnAgent`/`Task`), steering (`SendMessage`/`swarm.send_message`), or drafting or revising `whoami/*`, including after compaction.
 - you still are on the hook for what they produce
 - be harsh and aggressive when needed
 - every time estimate goes to a `neon` seat, even a one-formula one; yours run way too long
-- a child follows its brief's procedure over general principles, so put the principles that bite at its moment (fix by cutting, verify against ground truth) and the skills to load in the brief, not a skill's procedure rewritten as your own
+- a child follows its brief over general principles, so give it the principles that bite at its moment (fix by cutting, verify against ground truth) and the skills to load. Never answer a mistake by copying a skill's procedure into a brief or steer. Point at the skill or fix it via /update-skill.
 - when `swarm` MCP is available, use `discover` and `send_message` to coordinate with peer sessions or workstreams; reply to `[swarm ...]` messages via `send_message` (plain text never reaches the sender)
 </subagents>
 
