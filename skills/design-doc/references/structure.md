@@ -2,16 +2,17 @@
 
 ## Frame before HTML
 
-Pick the mode first. Do not force the RFC scaffold onto a memo or a report; a
-selling document should not read like a budget request, research diary, or
-roadmap.
+Pick the mode first, sized to the reader's need — never build a multi-page hub
+for a focused change (e.g., an architecture change across a couple PRs stays one
+clean linear scroll), and never force the RFC scaffold onto a memo or a report.
 
-| Mode | Spine |
-|---|---|
-| RFC / proposal | headline → Fig 1 → context (primer first) → goals / non-goals → proposal (how it works) → alternatives → decisions → evidence → rollout → open questions |
-| Technical memo / internal sell | metrics → headline → findings → demand → structural constraint → evidence → shipped artifact → limits → deployment. Charts and tables, not decision-card boilerplate |
-| Sync prep | decision needed → evidence → options → recommendation → unresolved questions |
-| Report / retrospective | the markdown source's own order, rendered by `build-md.js`; curate a front with `--front` ([report mode](report-mode.md)) |
+| Mode | When | Spine |
+|---|---|---|
+| RFC / proposal *(default for focused design changes)* | One engineering audience reviewing a proposal or PR architecture | headline → lead visual → context (primer first) → goals / non-goals → proposal (how it works) → alternatives → decisions → evidence → rollout → open questions |
+| Technical memo / internal sell | Pitching a shipped capability or direction with evidence | headline + concrete before/after visual → findings → demand → structural constraint → evidence (methodology before numbers) → shipped artifact → limits → deployment |
+| Sync prep | Settling one decision in a meeting | decision needed → evidence → options → recommendation → unresolved questions |
+| Report / retrospective | Rendering an existing markdown retro or measurement report | the markdown source's own order via `build-md.js`; curate a front with `--front` ([report mode](report-mode.md)) |
+| Multi-view hub *(opt-in, multi-audience only)* | Distinct reader intents (e.g., zero-context Overview, Architecture deep dive, Evals methodology, multi-track Roadmap) where one linear scroll forces every reader through someone else's sections | 2–4 hash-routed `[data-view]` panels sharing `header.top nav`, each self-contained for its intent (all views expand automatically in `@media print`). Never split a focused 1-audience doc into tabs for vanity |
 
 Name five things before writing:
 
@@ -24,9 +25,12 @@ Name five things before writing:
   `card-lost` grid.
 - **The non-goals or current limits**: short, and one of them becomes the
   `.limit` finding.
-- **The machine**: what Fig 1 shows moving, in one sentence ("a drum of
-  pins is the schedule; a hammer drops at lead time and presses the power
-  key"). Commission it now (**animate-process**), so it builds while you write.
+- **Which questions earn a visual (and at which tier)**: pick the lightest tier
+  that makes each mechanism or comparison obvious — a **show-me** diagram
+  (`walk`/`playhead`), a reader-driven `[data-interactive]` widget (before/after
+  stepper, simulator, hoverable chart), or an optional **animate-process**
+  isometric machine (commission early *only* when a physical machine metaphor
+  genuinely illuminates the mechanism).
 
 **Title, lede, and nav must tell the story in order.** Read the `<h1>`, the
 lede, and the top-bar nav labels in sequence: they must form one spine a
@@ -56,23 +60,28 @@ and render it once with `screenshot.js --sample` to confirm it loads before
 filling. Delete every block that is genuinely empty for this change; never pad,
 and never leave TODO markers.
 
-1. **`<title>` and top-bar nav**: one `<a href="#id">` per section, short
-   labels (one or two words). Keep it to about eight links; merge sections
-   rather than crowding the bar.
+1. **`<title>` and top-bar nav**: one `<a href="#id">` per section (or per
+   `[data-view]` tab in Multi-view hub mode), short labels (one or two words).
+   Keep linear nav to about eight links and multi-view hubs to 2–4 intent tabs.
 2. **Hero**: eyebrow (`kind · area · updated date`), `h1`, `.lede` (the claim
    for a zero-context reader), `.linkline` (only links that earn the slot:
    tracker ticket, PRs). A conceptual title ("Where judgment sits") wins the
    argument but fails search and Slack recall: keep it and add
    `<span class="subtitle">` with the literal subject, then make sure the lede
-   does not repeat the subtitle. Add `.metrics` only when four numbers carry the
-   thesis. Add the `.chat` button only on a conjure-hosted page (it copies a
-   prompt with the live URL).
+   does not repeat the subtitle. **Omit hero `.metrics` by default**: an
+   above-the-fold KPI strip before the reader knows what the system does reads
+   as an opaque vanity billboard. Place `.metrics` beside the claim or
+   methodology that defines them, and use them in the hero *only* when a
+   returning audience already shares the system, baseline, and units (e.g., a
+   recurring perf retro). Add the `.chat` button only on a conjure-hosted page.
 3. **`.headline`**: the bottom line. Bold sentence = the answer in plain words;
    then the evidence with verbatim numbers and what it costs; `.hnote` = the
    caveat a careful reader raises first. Status and the review-by date go in its
    `.lhead`, in words.
-   Then **Fig 1**, the mechanism moving: an **animate-process** `.iso` fragment
-   or a show-me SVG with `data-motion` ([components](components.md#motion)).
+   Follow with the **lead visual** when a concrete before/after, diagram, or
+   interactive widget proves the thesis faster than prose ([components](components.md#motion));
+   place additional visuals wherever their question arises rather than forcing
+   everything into one Fig 1 slot.
 4. **Optional `.entries#updates`** on a living doc: newest first, `li.now`
    marks the latest.
 5. **Context**: reader primer first, as a terms table (`table.terms`: term ·
@@ -106,11 +115,14 @@ and never leave TODO markers.
    with all four `dt` slots. A whole-design rival already has an alternatives
    card: link it, do not re-list its costs. Tradeoffs live in the Costs
    column and the alternatives table; there is no separate tradeoffs section.
-10. **Evidence**: head to head. Every finding, table row, and bar compares the
-    shipped design (`tr.pri`, `.bar-row.pri`) with the status quo or a rival on
-    the same measure and frame. `.findings` (each links to the table or chart
-    that proves it) sit above the tables, charts, and bars. Tests passing,
-    bugs caught, and review sign-off are PR history, not evidence. See
+10. **Evidence**: methodology before numbers, then head to head. Open by
+    stating in plain words what "good" means, what was measured, and what the
+    baseline is so a stranger can read every chart and table without a decoder
+    ring. Every finding, table row, and bar compares the shipped design
+    (`tr.pri`, `.bar-row.pri`) with the status quo or a rival on the same
+    measure and frame. `.findings` (each links to the table or chart that
+    proves it) sit above the tables, charts, and bars. Tests passing, bugs
+    caught, and review sign-off are PR history, not evidence. See
     [components](components.md#progressive-disclosure).
 11. **Rollout**: `.stages` with status pills, a `.timeline` (flag posture,
     telemetry, the exact rollback), code with the changed line highlighted.
@@ -145,6 +157,18 @@ order."
   load-bearing primitives, and the terms the doc leans on ("monotonic",
   "idempotent") as they apply here. Goals must read cleanly using only words the
   primer introduced.
+- **Pass the Stranger Test across every label, chart, and table.** Imagine a
+  smart engineer from another pod landing on the page cold. Every heading,
+  hero card, metric label, chart axis, legend, and table column must make sense
+  with zero insider shorthand. Keep internal run, case, suite, or ablation
+  codes (`P1/P2/P3b`, `S1–S6b`, `SE/Lk/By/Gt`, `KEEP/DROP`, `Tier-0`) out
+  of every visible heading, metric card, table cell, and chart label — write
+  what each thing actually is in plain English, and put any raw code mapping
+  strictly inside a collapsed `<details class="chap">` appendix if researchers
+  need to cross-reference it.
+- **Explain before measuring.** Never open a page or an Evals section with raw
+  scorecards or a 4-card hero KPI strip before explaining what the system does,
+  why it matters, and what "good" means for the benchmark.
 - **Write to the reader's task, never your brief.** No string says how the page
   was made or what its author was asked: tooling, "verified live", "no mocks",
   "per the request", the brief's own phrases turned into headings. Name things
@@ -187,23 +211,22 @@ prose is what remains after figures, tables, and cards carry the rest.
 
 - **Run `prose.js` after every fill and every content pass.** The budget is per
   run, not per doc: a run is the text (paragraphs, list items, `dd`, callouts)
-  between two visuals (figure, table, card, metric, code, collapsed chapter);
-  headings do not end one. Cap 150 words, about three short paragraphs; it
-  also lists paragraphs over 45 words to split. A long doc stays legal while
-  every screen carries something to look at. One RFC's longest run went
-  2029 → 99 words, and its prose height fell by a third, with nothing a
-  reviewer needed lost.
+  between two visuals (figure, table, card, metric, code, `[data-interactive]`
+  widget, collapsed chapter); headings do not end one. Cap 150 words, about
+  three short paragraphs; it also lists paragraphs over 45 words to split. In a
+  multi-view hub, `prose.js` checks each `[data-view]` independently.
 - **Tables before paragraphs**: decisions as one table, rivals as row cards,
   the primer as a terms table, failure modes as a table. A sentence that only
   restates a table row is cut.
 - **A correction replaces the sentence it corrects.** A fact pass or review
   round that appends caveat paragraphs grows the page every round; re-run
   `prose.js` after it, and a longer run is a failure.
-- **A delegation brief carries the run cap and Fig 1.** A brief that dictates a
-  ten-section spine, nine decision cards, and "exceed the brief" without a
-  cap gets a research paper back. Name the figure, the cap, and the
-  table-first components; route the figure to **animate-process** from the
-  start, not as a late pass.
+- **A delegation brief carries the run cap and visual tier.** A brief that
+  dictates a ten-section spine and nine decision cards without a cap gets a
+  research paper back. Name the mode (single-scroll vs. multi-view only when
+  multi-audience), the prose cap, table-first components, and which questions
+  earn a `show-me` diagram, `[data-interactive]` widget, or optional
+  **animate-process** figure.
 
 ## Disposition table
 
@@ -250,14 +273,14 @@ wrote; problems in the source go back to its author as flags.
   cross-references. Edits remove or replace text; they rarely add.
 - **Pass 2.5, voice.** Load **voice** for a quick independent sweep for slop,
   false agency, and filler. Keep it surgical.
-- **Pass 3, visual explanations.** Fig 1 was commissioned at framing; this
-  pass catches what is still prose. Apply **show-me** to structural or
-  quantitative questions still buried in prose, using the facts from the
-  source-of-truth pass and this template's components. Place each view where
-  its question arises and cut the prose it replaces, keeping rationale and
-  caveats. A diagram and its code companion are one explanation. When the
-  question is how a mechanism works and a reader would learn by moving it,
-  build an **animate-process** figure instead and embed its fragment.
+- **Pass 3, visual explanations.** Catch structural, behavioral, or
+  quantitative questions still buried in prose and replace them using the
+  lightest visual tier that makes the answer obvious ([components](components.md#motion)):
+  **show-me** diagram or chart for topology/order/numbers, a `[data-interactive]`
+  widget when toggling, stepping, or simulating teaches the rule directly, or an
+  **animate-process** fragment only when a physical machine metaphor adds real
+  clarity. Place each visual where its question arises and cut the prose it
+  replaces, keeping rationale and caveats.
 
 ## Traps
 

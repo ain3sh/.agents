@@ -67,11 +67,15 @@ a claim they never state, so skimmers leave with numbers and no thesis ("outline
 the key product callouts in addition to the numbers"). Order the page so each
 layer is optional for the reader who already has enough:
 
-1. **Hero metrics** (`.metrics`): four numbers that carry the thesis. Values
-   white; `.meter .fill` with `--w` shows a share of a whole.
-2. **Headline** (`.headline`): the answer as one bold sentence, the evidence,
-   and the caveat in `.hnote`. Fig 1, the mechanism moving, sits directly
-   under it.
+1. **Headline + lead visual** (`.headline` + first diagram or interactive):
+   the answer as one plain-English bold sentence, the evidence, and the caveat
+   in `.hnote`, paired with a concrete before/after or mechanism visual when
+   seeing it beats reading it.
+2. **Proof metrics** (`.metrics`, optional): 3–4 numbers placed *beside* the
+   claim or methodology that defines their units and baseline — omit from the
+   hero unless a returning audience already knows the system and shares the
+   baseline. Values stay white; `.meter .fill` with `--w` shows a share of a
+   whole.
 3. **Findings** (`.findings > a.finding`): 2–4 claim cards (`.findings.three`
    for three across), each linking to the table, chart, or section that proves
    it. Per card:
@@ -129,18 +133,32 @@ Rules for the findings layer:
 
 ## Motion
 
-Every move has a job; reduced motion drops all of it, and print shows the
-settled page.
+Choose visuals and interactivity **by the question, at the lightest tier that
+makes the answer click** — never add an interactive widget or isometric machine
+for vanity when a clean static diagram or table already does the job.
 
-| Motion | Its job | Shape |
+| Tier | Use when | Form |
 |---|---|---|
-| Hero entrance | Orders the first read: kind, title, claim, numbers | Once on load: fade and 12px rise, `.9s` ease-out, staggered 0 / 70 / 160 / 220 / 300ms; settled by ~1.2s, the length `DESIGN.md` gives entrances on selling surfaces |
-| Hero meter fill | Shows the share the number states | Grows to `--w` once, after its number lands |
-| Rotor | Part of the entrance: the brand mark arrives with the page | Turns 45° into place as the page enters (`1.4s` ease-out), resting on one of its eight symmetric angles. No press-to-spin: in the hero it sits behind the text, so it is never a real target |
-| Link feedback | Confirms where a click goes or landed | Finding arrow nudges on hover (pointer devices only); a jumped-to `h3` flashes accent once |
-| Diagram motion | Explains the mechanism in the order it runs | Below; runs only while its figure is on screen |
+| 1. Diagram (`show-me` + optional `walk`/`playhead`) | Topology, ownership, call order, state transitions, recorded timelines | Static SVG or `figure[data-motion="walk"\|"playhead"]`; default for focused architecture changes |
+| 2. Interactive explainer (`[data-interactive]`) | Poking a toggle, step, input, or data point teaches a rule, before/after delta, or trade-off faster than reading prose | Vanilla JS widget built on the template's Tungsten tokens: before/after playback, policy/permission simulator, phase stepper, interactive SVG chart with hover/CI details |
+| 3. Isometric machine (`animate-process`) | A physical machine metaphor genuinely illuminates a mechanical process | Optional `.iso` fragment; never mandatory boilerplate |
 
-Diagram motion, from the template's last script:
+Place each visual where its question arises — under the headline when it proves
+the thesis, inside Proposal or Evidence when it explains a subsystem or eval.
+
+Ambient motion stays minimal; reduced motion drops animation and print shows a
+readable settled state:
+
+| Motion / interaction | Its job | Shape |
+|---|---|---|
+| Hero entrance | Orders the first read: kind, title, claim | Once on load: fade and 12px rise, `.9s` ease-out, staggered; settled by ~1.2s |
+| Meter fill | Shows the share the number states | Grows to `--w` once |
+| Rotor | Brand mark arrives with the page | Turns 45° once on load (`1.4s` ease-out); no press-to-spin |
+| Link feedback | Confirms where a click goes or landed | Finding arrow nudges on hover (pointer devices only); jumped-to `h3` flashes accent once |
+| Diagram motion | Traces a mechanism in execution order | `figure[data-motion="walk"\|"playhead"]`; runs only while on screen |
+| Interactive widget (`[data-interactive]`) | Lets the reader test inputs, compare before/after, step phases, or inspect chart points | Responds directly to click/keyboard/hover; uses `--surface`, `--border`, `--accent` tokens; defaults to a meaningful initial state so static/reduced-motion/print readers still see the key takeaway |
+
+Built-in diagram motion (template's last script):
 
 - `figure[data-motion="walk"]`: a token travels every `[marker-end]` arrow in
   document order and lights it; give arrows the order the story happens in.
@@ -150,25 +168,27 @@ Diagram motion, from the template's last script:
   clock (`data-clock="x,secondsOfDay,pxPerSecond"`) and the label of the
   `data-spans='[[x0,x1,"label"]]'` entry under it, else `data-rest`.
 
-Never: text that types itself (it delays the claim), blocks hidden until
-scrolled to (find-in-page and fast scrolls land on blanks), pulses or loops
-outside a diagram, or motion on numbers and tables a reader is reading.
+**Banned ambient flourish:** text that types itself (delays the claim), blocks
+hidden until scrolled to (find-in-page and fast scrolls land on blanks), idle
+pulses or decorative loops outside an on-screen diagram, hover lift/scale, or
+motion on static numbers and tables a reader is reading.
 
-Captures run with reduced motion, so motion needs its own check
-([verify](verify.md#which-sweep)).
+Captures run with reduced motion, so diagram motion and interactive states need
+their own check ([verify](verify.md#which-sweep)).
 
 ## Inventory
 
 | Selector | Purpose | When |
 |---|---|---|
-| `header.top` + `nav a` | Sticky bar: logo, one link per section, scroll-spy dot; a scrolling strip on phones | Always; ~8 links max |
+| `header.top` + `nav a` | Sticky bar: logo, scroll-spy links (single-scroll) or `[data-view]` tab links (multi-view hub); scrolling strip on phones | Always; ~8 links linear, 2–4 tabs multi-view |
+| `[data-view="slug"]` (`data-aliases`) | Hash-routed view panel for multi-audience hubs; inactive panels get `hidden`, all views expand in `@media print` | Multi-view hub only (never for 1-audience docs) |
 | `header.hero` | Grid + halftone rotor backdrop | Once |
 | `.eyebrow`, `.lhead` (`.sep`) | Mono metadata in words: `kind · area · date`, `Decision needed · review by date` | Hero eyebrow once; `.lhead` in blocks |
 | `h1` (+ `.subtitle`) | Title (+ literal subject) | Once |
 | `.lede` | The claim in ≤25 plain words | Once, under the title |
 | `.linkline` | Mono row of ticket/PR links | Once, optional |
 | `.chat .chat-b[data-prompt]` | Copies a "read this page in Droid" prompt | Conjure-hosted pages only |
-| `.metrics > .metric` (`.three`) | Four (or three) proof numbers; `.three` stays one three-column band on phones, numbers scaled down | Hero, when four numbers carry the thesis; `.three` for a three-number band |
+| `.metrics > .metric` (`.three`) | Three or four proof numbers; `.three` stays one three-column band on phones | Beside the claim/methodology that defines them; in hero *only* when returning readers already share baseline and units |
 | `.headline` (`.lhead`, `.hnote`) | Bottom line; also the proposal's mental model | First block of `main`; once in Proposal |
 | `.entries` (`li.now`) | Key column + title + body rows | Updates, motivating tickets, open items |
 | `.findings > a.finding` (`.limit`) | Claim cards linked to evidence | Evidence, memo fronts |
@@ -180,7 +200,8 @@ Captures run with reduced motion, so motion needs its own check
 | `figure.chart` | In-theme SVG bar chart | Quantitative comparison |
 | `.bars` (`.bar-row.pri`) | Horizontal comparison rows | Arms × measures |
 | `figure.diagram` (`svg` or `img`) | Container for a show-me view or a raster figure | Where the question arises |
-| `.iso > .iso-figure` | Interactive isometric machine figure, built by **animate-process** and pasted as a fragment | A mechanism the reader should play with; never inside `figure.diagram` |
+| `[data-interactive]` | Reader-driven interactive widget (before/after stepper, policy simulator, phase stepper, hoverable chart) on template tokens | Where poking teaches a rule or comparison faster than prose; counts as a visual break in `prose.js` |
+| `.iso > .iso-figure` | Interactive isometric machine figure, built by **animate-process** and pasted as a fragment | Optional: when a physical machine metaphor genuinely clarifies a mechanical process; never inside `figure.diagram` |
 | `figure.demo` | Video poster card | Optional, after the headline |
 | `table.stack.decisions` (`tr id="dN"`) | All decisions: # · Decision · Why · Costs | Decisions section, always |
 | `.findings.three.alts > .finding#alt-x` | Rival card of `.rows`: Loses on / Adds / We keep | Alternatives, under the comparison table |

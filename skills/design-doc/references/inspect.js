@@ -14,7 +14,7 @@
 //   - an element stuck at opacity 0 (the probe runs with reduced motion,
 //     so a non-1 opacity here is a real bug)
 
-const { loadModule, fileUrl, CAPTURE_CSS } = require('./lib');
+const { loadModule, launchBrowser, fileUrl, CAPTURE_CSS } = require('./lib');
 
 const { chromium } = loadModule('playwright');
 
@@ -25,7 +25,7 @@ const { chromium } = loadModule('playwright');
     console.error('Usage: node inspect.js <abs-path-to-html> "<css-selector>"');
     process.exit(1);
   }
-  const browser = await chromium.launch();
+  const browser = await launchBrowser(chromium);
   const ctx = await browser.newContext({
     viewport: { width: 1360, height: 1400 },
     deviceScaleFactor: 2,

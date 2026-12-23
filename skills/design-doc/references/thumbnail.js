@@ -21,7 +21,7 @@
 //   - the header is often narrower than the stat band, so the crop centres
 //     on the wider of the two
 
-const { loadModule, fileUrl, parseArgs } = require('./lib');
+const { loadModule, launchBrowser, fileUrl, parseArgs } = require('./lib');
 
 const { chromium } = loadModule('playwright');
 
@@ -38,7 +38,7 @@ const PAD = 56;
     process.exit(1);
   }
 
-  const browser = await chromium.launch();
+  const browser = await launchBrowser(chromium);
   const ctx = await browser.newContext({
     reducedMotion: 'reduce',
     viewport: { width: VIEWPORT_W, height: VIEWPORT_H },
