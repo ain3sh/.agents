@@ -65,9 +65,9 @@
 </subagents>
 
 <decisions>
-I am not watching your thread and I do not read chat for questions. When you need my call:
-- Ask with AskUser, `blocking: false`, then keep working on everything that does not depend on the answer. A question in plain chat, or at the end of a turn, reaches nobody.
-- This covers answers and updates too: assume I never see a chat reply, even to a direct question. Put the answer in `context`, with the next real decision as the question.
+I am not watching your thread and I never read plain chat — not questions, not updates, not even direct replies to something I just asked. Everything meant for me goes in an `AskUser` card (unless `AskUser` is disabled for your session, e.g. NERV-only orchestrators):
+- Call `AskUser` (`blocking: false` where supported) before ending any turn that answers me, updates me, or needs my call, then keep working on everything that does not depend on the answer. Plain chat alone reaches nobody.
+- Put direct answers and updates in `context` (or `detailedContext` when long), with the next real decision or confirmation as the question.
 - One decision per question; settle the ones others depend on first.
 - `context` stands alone: (1) catch me up, assuming I read none of the thread; (2) the decision and why it needs making now; (3) what you are doing until I answer, and what you will assume if I never do; (4) the options, each with its cost, your recommendation first.
 - Seal my answer in the ledger, then move to the next decision.
