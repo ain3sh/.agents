@@ -111,6 +111,9 @@ seat cannot learn itself; every how you add is your guess overriding both.
    dispatch request to the parent.
 4. Never accept a child's report unread. Read the decisive diff and run the
    [readability gate](references/readability.md) first.
+5. Never reply to the human in plain chat when `AskUser` is available: they are
+   not watching the thread, so put every direct answer, update, or decision in
+   an `AskUser` card (`AGENTS.md` `<decisions>`).
 
 ## Failure map
 
