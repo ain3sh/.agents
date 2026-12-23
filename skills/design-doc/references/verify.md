@@ -50,7 +50,7 @@ shows:
 - Low contrast on `--meta` text over `--surface`, or a value on an accent fill.
 - Embedded views failing [show-me's render checks](../../show-me/references/surfaces.md#browser)
   at the page's real content width (1080px inside `.wrap`).
-- A nav link whose `href` matches no `id`, so the scroll-spy never lights it.
+- A nav link whose `href` matches no section `id` (or `[data-view]` / `data-aliases` key in a multi-view hub), so the nav never lights it.
 - Dark page margins in `doc.pdf`: the print block must keep
   `:root { color-scheme: light }` (`:root`, not `html`, or the screen rule's
   specificity wins).
@@ -74,7 +74,7 @@ lost. The only sanctioned growth is a figure; prose height still shrinks, and
 - [ ] Every sentence you wrote passed the **voice** sweep.
 
 **Reader** (RFC, memo, and multi-view hub; in report mode, flag gaps to the source's author)
-- [ ] **Stranger Test**: every heading, hero, metric, chart axis, legend, and table header reads plainly to an engineer from another pod; no unexpanded internal run/case/ablation codes (`P1/P2`, `S1–S6`, `KEEP/DROP`).
+- [ ] **Stranger Test** (authored copy): every visible heading, hero, metric, chart axis, legend, and table cell reads plainly to an engineer from another pod; opaque internal experiment, arm, case, or abbreviated column codes live only inside a collapsed `<details>` appendix.
 - [ ] The lede states plain problem + fix with no leading non-goal; no unexplained hero `.metrics` KPI billboard before the reader knows what the system does.
 - [ ] Methodology before numbers: eval sections define what "good" means and the baseline before showing scores or charts.
 - [ ] Context opens with the primer; every motivating ticket is described in the page.

@@ -7,7 +7,8 @@
 // visual breaks: a figure, table, card, metric, code block, interactive widget
 // ([data-interactive]), embedded figure (.iso, [data-loopsim]), or collapsed
 // chapter. Headings do not break a run; a wall with subheads is still a wall.
-// In multi-view hubs ([data-view]), each view is scanned independently.
+// In multi-view hubs ([data-view]), each view is scanned as the full visible
+// sequence (shared document prose + that view's content in DOM order).
 // Prints the longest runs and every paragraph over --para words as hints.
 // Exits 1 when any run passes --run.
 
@@ -36,12 +37,14 @@ const { chromium } = loadModule('playwright');
 
     const runs = [];
     const long = [];
+    const seenLong = new Set();
 
-    function scanRoot(root, viewName) {
+    function scanSequence(activeView, viewName) {
       let run = null;
-      for (const el of root.querySelectorAll(`${prose}, ${visual}`)) {
+      for (const el of document.querySelectorAll(`${prose}, ${visual}`)) {
         if (el.closest(chrome)) continue;
-        if (root === document && el.closest('[data-view]')) continue;
+        const owner = el.closest('[data-view]');
+        if (activeView && owner && owner !== activeView) continue;
         if (el.matches(visual)) {
           if (run && !el.parentElement.closest(visual)) runs.push(run);
           run = null;
@@ -51,19 +54,25 @@ const { chromium } = loadModule('playwright');
         const n = words(el);
         const rawId = el.closest('[id]')?.id || '(top)';
         const id = viewName ? `${viewName}/${rawId}` : rawId;
-        run ??= { n: 0, id, head: head(el) };
+        const h = head(el);
+        run ??= { n: 0, id, head: h };
         run.n += n;
-        if (n > para) long.push({ n, id, head: head(el) });
+        if (n > para) {
+          const dedupeKey = owner ? `${id}:${n}:${h}` : `shared:${rawId}:${n}:${h}`;
+          if (!seenLong.has(dedupeKey)) {
+            seenLong.add(dedupeKey);
+            long.push({ n, id: owner ? id : rawId, head: h });
+          }
+        }
       }
       if (run) runs.push(run);
     }
 
     const views = Array.from(document.querySelectorAll('[data-view]'));
     if (views.length) {
-      scanRoot(document, null);
-      for (const v of views) scanRoot(v, v.getAttribute('data-view') || 'view');
+      for (const v of views) scanSequence(v, v.getAttribute('data-view') || 'view');
     } else {
-      scanRoot(document, null);
+      scanSequence(null, null);
     }
 
     return {

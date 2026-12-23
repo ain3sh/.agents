@@ -160,12 +160,13 @@ order."
 - **Pass the Stranger Test across every label, chart, and table.** Imagine a
   smart engineer from another pod landing on the page cold. Every heading,
   hero card, metric label, chart axis, legend, and table column must make sense
-  with zero insider shorthand. Keep internal run, case, suite, or ablation
-  codes (`P1/P2/P3b`, `S1–S6b`, `SE/Lk/By/Gt`, `KEEP/DROP`, `Tier-0`) out
-  of every visible heading, metric card, table cell, and chart label — write
-  what each thing actually is in plain English, and put any raw code mapping
-  strictly inside a collapsed `<details class="chap">` appendix if researchers
-  need to cross-reference it.
+  with zero insider shorthand. Keep opaque internal experiment, arm, case,
+  suite, gate, or abbreviated column codes out of every visible string —
+  headings, prose, captions, `<summary>` titles, metric cards, table cells, and
+  chart labels. Write what each item actually is in plain English, put any raw
+  code key strictly inside the collapsed body of a `<details class="chap">`
+  appendix (never in its `<summary>`), and grep the finished HTML for the
+  source's raw codes before finishing.
 - **Explain before measuring.** Never open a page or an Evals section with raw
   scorecards or a 4-card hero KPI strip before explaining what the system does,
   why it matters, and what "good" means for the benchmark.

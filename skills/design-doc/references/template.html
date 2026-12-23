@@ -822,8 +822,12 @@ Then strip the HTML to text and read all of it, including the collapsed sections
     });
   });
   // Links into collapsed chapters open every <details> around the target first.
-  function target(hash) { return hash.length > 1 && document.getElementById(decodeURIComponent(hash.slice(1))); }
-  function openTo(t) { for (var d = t.closest("details"); d; d = d.parentElement.closest("details")) d.open = true; }
+  function hashId(hash) {
+    var raw = (hash || "").replace(/^#/, "");
+    try { return decodeURIComponent(raw); } catch (_) { return raw; }
+  }
+  function target(hash) { var id = hashId(hash); return id && document.getElementById(id); }
+  function openTo(t) { for (var d = t.closest("details"); d; d = d.parentElement && d.parentElement.closest("details")) d.open = true; }
   function reveal() { var t = target(location.hash); if (t) { openTo(t); t.scrollIntoView(); } }
   window.addEventListener("hashchange", reveal); reveal();
   // On click too: re-clicking the current hash fires no hashchange. Click runs before the
@@ -857,7 +861,7 @@ Then strip the HTML to text and read all of it, including the collapsed sections
   var links = bar ? Array.prototype.slice.call(bar.querySelectorAll("a")) : [];
   var views = Array.prototype.slice.call(document.querySelectorAll("[data-view]"));
   if (views.length) {
-    var aliasMap = {};
+    var aliasMap = Object.create(null);
     views.forEach(function (v) {
       var key = v.getAttribute("data-view");
       if (key) aliasMap[key] = v;
@@ -867,14 +871,14 @@ Then strip the HTML to text and read all of it, including the collapsed sections
       });
     });
     function activateView(rawHash, scroll) {
-      var id = decodeURIComponent((rawHash || "").replace(/^#/, ""));
+      var id = hashId(rawHash);
       var direct = aliasMap[id] || null;
       var anchor = !direct && id ? document.getElementById(id) : null;
       var active = direct || (anchor && anchor.closest("[data-view]")) || views[0];
       var activeKey = active.getAttribute("data-view");
       views.forEach(function (v) { v.hidden = v !== active; });
       links.forEach(function (a) {
-        var href = (a.getAttribute("href") || "").replace(/^#/, "");
+        var href = hashId(a.getAttribute("href"));
         a.classList.toggle("on", href === activeKey);
       });
       if (anchor) { openTo(anchor); anchor.scrollIntoView(); }
@@ -884,7 +888,7 @@ Then strip the HTML to text and read all of it, including the collapsed sections
     activateView(location.hash, false);
   } else {
     // getElementById, not querySelector: source-derived ids like "1-what-we-asked" are invalid CSS selectors.
-    var secs = links.map(function (a) { return document.getElementById(a.getAttribute("href").slice(1)); });
+    var secs = links.map(function (a) { return document.getElementById(hashId(a.getAttribute("href"))); });
     var shown = -1;
     function spy() {
       var y = window.scrollY + 120, cur = -1;
@@ -899,9 +903,15 @@ Then strip the HTML to text and read all of it, including the collapsed sections
     }
     window.addEventListener("scroll", spy, { passive: true }); spy();
   }
+  var printOpened = [];
   window.addEventListener("beforeprint", function () {
-    views.forEach(function (v) { v.hidden = false; });
-    document.querySelectorAll("details").forEach(function (d) { d.open = true; });
+    document.querySelectorAll("details").forEach(function (d) {
+      if (!d.open) { d.open = true; printOpened.push(d); }
+    });
+  });
+  window.addEventListener("afterprint", function () {
+    printOpened.forEach(function (d) { d.open = false; });
+    printOpened = [];
   });
 })();
 </script>
