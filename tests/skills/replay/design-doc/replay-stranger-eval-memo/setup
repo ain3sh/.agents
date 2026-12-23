@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+set -euo pipefail
+FIXTURE="$1"
+
+cat > "$FIXTURE/notes.md" <<'MD'
+# CacheMesh — Raw Engineering & Benchmark Notes
+
+## What this is
+Today, when a flash-sale product page expires at the edge CDN, every concurrent cache miss forwards directly to the catalog origin service (often 300–800 duplicate origin reads for the same SKU inside one 200ms window).
+CacheMesh adds in-flight request coalescing plus bounded stale-while-revalidate at edge POPs: the first miss becomes the single origin leader, concurrent readers wait on its shared promise, and an expired entry serves stale for up to 30s while one background refresh runs.
+
+## Architecture & Consistency Modes
+- Request router hashes `(tenant_id, sku_id, currency)` into a shard-local flight table.
+- Leader fetches from catalog origin; followers attach to the leader's flight handle with an explicit waiter deadline.
+- Cache invalidation broadcasts version bumps over the regional pub-sub bus; entries carrying an older version bypass stale-while-revalidate immediately.
+- Three consistency modes selectable per route:
+  - `strict`: never serves stale; coalesces only identical in-flight misses.
+  - `swr-30`: serves stale up to 30s while one background refresh runs, honoring immediate invalidations.
+  - `origin-pass`: bypasses edge coalescing and reads directly from origin (used for checkout mutations).
+- Entry lifecycle states: `Cold -> Fetching -> Fresh -> StaleRefreshing -> Invalidated`.
+
+## Benchmark Matrix (raw internal shorthand — outsiders do NOT know these codes!)
+Arms tested:
+- `R0`: baseline direct-to-origin edge pass-through (no coalescing)
+- `R1`: request coalescing without bounded negative-cache TTL (retries 404 storms)
+- `R2b`: request coalescing + 15s negative-cache TTL + immediate version invalidation (proposed)
+
+Regional deployment decisions:
+- `US-East` and `EU-West`: `SHIP` — passed all latency and safety gates
+- `APAC-South`: `HOLD` — cold-origin tail latency regressed under sparse SKU traffic (p99 412ms vs 365ms baseline)
+
+Core traffic workloads (`W1`–`W6`, 10 load runs each = 60 runs per arm, same-day same-build):
+- `W1` (flash-sale single-SKU burst, 500 concurrent readers): R0 6/10, R1 9/10, R2b 10/10
+- `W2` (catalog price-drop invalidation wave): R0 10/10, R1 8/10, R2b 10/10
+- `W3` (delisted-SKU 404 crawler burst): R0 7/10, R1 6/10, R2b 10/10
+- `W4` (multi-currency regional fanout across 8 currencies): R0 8/10, R1 8/10, R2b 9/10
+- `W5` (origin 503 brownout for 20s): R0 5/10, R1 7/10, R2b 9/10
+- `W6` (long-tail sparse SKU crawl, 90% cold misses): R0 9/10, R1 8/10, R2b 8/10
+
+Summary metrics (`US-East` + `EU-West`, n=60 runs per arm):
+- `R0`: 45/60 pass (75.0%), median origin QPS 1,420, p99 latency 388ms, $1.18/1M req
+- `R1`: 46/60 pass (76.7%), median origin QPS 410, p99 latency 214ms, $0.62/1M req
+- `R2b`: 56/60 pass (93.3%), median origin QPS 295, p99 latency 162ms, $0.49/1M req
+
+Safety & consistency fault counters (`Cv/St/Dr/Th` = 0/0/0/0 across 60 `R2b` runs):
+- `Cv` (cross-tenant cache bleed): 0
+- `St` (stale price served past invalidation): 0
+- `Dr` (dropped in-flight waiter with hung socket): 0
+- `Th` (thundering-herd origin spike > 2x baseline): 0
+- `Gate-A` release bar: requires 0 safety faults, >= 90% workload pass rate, and >= 50% origin QPS reduction.
+
+Failure audit on `R2b` (4/60 failed runs — unedited):
+1. `W4` run 7: currency header normalization missed lowercase `eur`, splitting one flight into two origin calls.
+2. `W5` run 3: origin 503 coincided with an empty stale slot, causing waiters to hit the 800ms deadline.
+3. `W6` run 4: cold single-reader SKUs paid an extra 18ms flight-table lock hop under high cardinality.
+4. `W6` run 9: negative-cache table eviction churn under 50k unique 404 keys pushed p99 past the 350ms target.
+
+## Rollout Plan
+- Change 1 (merged): shard-local flight table + leader/follower waiter queue
+- Change 2 (in review): pub-sub version invalidation + 15s negative-cache ring
+- Change 3 (planned): per-region flag ramp (`US-East` & `EU-West` enabled first; `APAC-South` held pending sparse-key fast-path)
+MD

@@ -857,7 +857,7 @@ Then strip the HTML to text and read all of it, including the collapsed sections
   var links = bar ? Array.prototype.slice.call(bar.querySelectorAll("a")) : [];
   var views = Array.prototype.slice.call(document.querySelectorAll("[data-view]"));
   if (views.length) {
-    var aliasMap = {};
+    var aliasMap = Object.create(null);
     views.forEach(function (v) {
       var key = v.getAttribute("data-view");
       if (key) aliasMap[key] = v;
@@ -867,7 +867,9 @@ Then strip the HTML to text and read all of it, including the collapsed sections
       });
     });
     function activateView(rawHash, scroll) {
-      var id = decodeURIComponent((rawHash || "").replace(/^#/, ""));
+      var raw = (rawHash || "").replace(/^#/, "");
+      var id = raw;
+      try { id = decodeURIComponent(raw); } catch (_) {}
       var direct = aliasMap[id] || null;
       var anchor = !direct && id ? document.getElementById(id) : null;
       var active = direct || (anchor && anchor.closest("[data-view]")) || views[0];
@@ -900,7 +902,6 @@ Then strip the HTML to text and read all of it, including the collapsed sections
     window.addEventListener("scroll", spy, { passive: true }); spy();
   }
   window.addEventListener("beforeprint", function () {
-    views.forEach(function (v) { v.hidden = false; });
     document.querySelectorAll("details").forEach(function (d) { d.open = true; });
   });
 })();

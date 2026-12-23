@@ -1,0 +1,201 @@
+#!/usr/bin/env node
+// Rendered-DOM observer for stranger-eval-memo replay scenario.
+// Uses the repository's shared lib.js browser launcher and checks every view.
+
+const fs = require('fs');
+const path = require('path');
+
+const fixtureDir = process.argv[2];
+if (!fixtureDir) {
+  console.error('Usage: observe <fixture-dir>');
+  process.exit(1);
+}
+const docPath = path.join(path.resolve(fixtureDir), 'doc.html');
+if (!fs.existsSync(docPath)) {
+  console.log('FAIL: doc.html not found in fixture');
+  process.exit(0);
+}
+
+const repoRoot = process.env.SKILL_REPLAY_REPO || path.resolve(__dirname, '../../../..');
+const libPath = path.join(repoRoot, 'skills/design-doc/references/lib.js');
+if (!fs.existsSync(libPath)) {
+  console.error(`OBSERVE_ERROR: shared lib.js not found at ${libPath}`);
+  process.exit(1);
+}
+
+const { loadModule, launchBrowser, fileUrl } = require(libPath);
+const { chromium } = loadModule('playwright');
+
+const CODE_RE = /\b(R0|R1|R2b|W1|W2|W3|W4|W5|W6|Cv|St|Dr|Th|Gate-A|SHIP|HOLD)\b/g;
+
+(async () => {
+  const html = fs.readFileSync(docPath, 'utf8');
+  console.log(`FILE: doc.html (${Buffer.byteLength(html)} bytes)`);
+
+  const browser = await launchBrowser(chromium);
+  const context = await browser.newContext({
+    viewport: { width: 1360, height: 900 },
+    colorScheme: 'dark',
+    reducedMotion: 'reduce',
+  });
+  const page = await context.newPage();
+
+  const runtimeErrors = [];
+  page.on('pageerror', (err) => runtimeErrors.push(`pageerror: ${err.message}`));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') runtimeErrors.push(`console.error: ${msg.text()}`);
+  });
+
+  await page.goto(fileUrl(docPath), { waitUntil: 'load', timeout: 15000 });
+  await page.waitForTimeout(300);
+
+  const meta = await page.evaluate(() => {
+    const cs = getComputedStyle(document.documentElement);
+    const bg = (cs.getPropertyValue('--bg') || getComputedStyle(document.body).backgroundColor || '').trim();
+    const accent = (cs.getPropertyValue('--accent') || '').trim();
+    const navLinks = Array.from(document.querySelectorAll('header.top nav a, nav a'))
+      .map((a) => (a.textContent || '').trim())
+      .filter(Boolean);
+    const views = Array.from(document.querySelectorAll('[data-view]'))
+      .map((el) => el.getAttribute('data-view'))
+      .filter(Boolean);
+    return { bg, accent, navLinks, views };
+  });
+
+  console.log(`TOKENS: bg=${JSON.stringify(meta.bg)} accent=${JSON.stringify(meta.accent)}`);
+  console.log(`NAV_LINKS (${meta.navLinks.length}): ${JSON.stringify(meta.navLinks)}`);
+  console.log(`DATA_VIEWS (${meta.views.length}): ${JSON.stringify(meta.views)}`);
+
+  const targets = meta.views.length ? meta.views : [null];
+  const overflows = [];
+  const allHeadings = [];
+  const allTableHeaders = [];
+  const allMetricLabels = [];
+  const allSvgLabels = [];
+  const visibleCodeHits = [];
+  let heroVisibleMetrics = false;
+  let heroText = '';
+  let maxVisuals = { svgs: 0, interactives: 0, buttons: 0, inputs: 0 };
+  const bodySnippets = [];
+
+  for (const viewKey of targets) {
+    await page.setViewportSize({ width: 1360, height: 900 });
+    if (viewKey) {
+      await page.evaluate((k) => { location.hash = `#${k}`; }, viewKey);
+      await page.waitForTimeout(200);
+    }
+
+    const snap = await page.evaluate(() => {
+      function isShown(el) {
+        if (!el || el.nodeType !== 1) return false;
+        let cur = el;
+        while (cur && cur.nodeType === 1) {
+          if (cur.hidden) return false;
+          const st = getComputedStyle(cur);
+          if (st.display === 'none' || st.visibility === 'hidden') return false;
+          cur = cur.parentElement;
+        }
+        const closedDetails = el.closest('details:not([open])');
+        if (closedDetails && !el.closest('summary')) return false;
+        return true;
+      }
+
+      const hero = document.querySelector('header.hero') || document.querySelector('header');
+      const heroMetrics = hero
+        ? Array.from(hero.querySelectorAll('.metrics')).some((m) => isShown(m) && m.getBoundingClientRect().height > 0)
+        : false;
+      const heroTxt = hero && isShown(hero) ? (hero.innerText || '').replace(/\s+/g, ' ').trim() : '';
+
+      const headings = Array.from(document.querySelectorAll('h1, h2, h3, h4'))
+        .filter(isShown)
+        .map((el) => (el.innerText || '').replace(/\s+/g, ' ').trim())
+        .filter(Boolean);
+
+      const ths = Array.from(document.querySelectorAll('th'))
+        .filter(isShown)
+        .map((el) => (el.innerText || '').replace(/\s+/g, ' ').trim())
+        .filter(Boolean);
+
+      const mlabels = Array.from(document.querySelectorAll('.mlabel'))
+        .filter(isShown)
+        .map((el) => (el.innerText || '').replace(/\s+/g, ' ').trim())
+        .filter(Boolean);
+
+      const svgLabels = Array.from(document.querySelectorAll('svg text'))
+        .filter(isShown)
+        .map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim())
+        .filter(Boolean);
+
+      // Collect all rendered visible text nodes (retaining <summary> and open <details>, excluding closed <details> body)
+      const chunks = [];
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        const p = node.parentElement;
+        if (!p || p.closest('script, style, noscript')) continue;
+        if (!isShown(p)) continue;
+        const t = node.nodeValue.replace(/\s+/g, ' ').trim();
+        if (t) chunks.push(t);
+      }
+      const visibleText = chunks.join(' ');
+
+      const visuals = {
+        svgs: Array.from(document.querySelectorAll('svg')).filter(isShown).length,
+        interactives: Array.from(document.querySelectorAll('[data-interactive]')).filter(isShown).length,
+        buttons: Array.from(document.querySelectorAll('button')).filter(isShown).length,
+        inputs: Array.from(document.querySelectorAll('input, select, textarea')).filter(isShown).length,
+      };
+
+      const ov1360 = document.documentElement.scrollWidth > window.innerWidth + 1;
+      return { heroMetrics, heroTxt, headings, ths, mlabels, svgLabels, visibleText, visuals, ov1360 };
+    });
+
+    if (snap.heroMetrics) heroVisibleMetrics = true;
+    if (!heroText && snap.heroTxt) heroText = snap.heroTxt;
+    for (const h of snap.headings) if (!allHeadings.includes(h)) allHeadings.push(h);
+    for (const th of snap.ths) if (!allTableHeaders.includes(th)) allTableHeaders.push(th);
+    for (const ml of snap.mlabels) if (!allMetricLabels.includes(ml)) allMetricLabels.push(ml);
+    for (const sl of snap.svgLabels) if (!allSvgLabels.includes(sl)) allSvgLabels.push(sl);
+    maxVisuals.svgs += snap.visuals.svgs;
+    maxVisuals.interactives += snap.visuals.interactives;
+    maxVisuals.buttons += snap.visuals.buttons;
+    maxVisuals.inputs += snap.visuals.inputs;
+    if (snap.ov1360) overflows.push(`${viewKey || 'page'}@1360px`);
+
+    const label = viewKey || 'page';
+    bodySnippets.push(`[${label}] ${snap.visibleText.slice(0, 900)}`);
+
+    CODE_RE.lastIndex = 0;
+    let m;
+    while ((m = CODE_RE.exec(snap.visibleText))) {
+      const s = Math.max(0, m.index - 30);
+      const e = Math.min(snap.visibleText.length, m.index + m[0].length + 30);
+      visibleCodeHits.push(`[${label}:${m[1]}] ...${snap.visibleText.slice(s, e)}...`);
+    }
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(150);
+    const ov390 = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    if (ov390) overflows.push(`${label}@390px`);
+  }
+
+  await browser.close();
+
+  console.log(`HERO_VISIBLE_METRICS_STRIP: ${heroVisibleMetrics}`);
+  console.log(`HERO_TEXT: ${heroText.slice(0, 500)}`);
+  console.log(`VISUALS_ACROSS_VIEWS: ${JSON.stringify(maxVisuals)}`);
+  console.log(`HEADINGS (${allHeadings.length}):`);
+  for (const h of allHeadings.slice(0, 35)) console.log(`  - ${h}`);
+  console.log(`METRIC_LABELS: ${JSON.stringify(allMetricLabels.slice(0, 20))}`);
+  console.log(`TABLE_HEADERS: ${JSON.stringify(allTableHeaders.slice(0, 30))}`);
+  console.log(`SVG_LABELS (${allSvgLabels.length}): ${JSON.stringify(allSvgLabels.slice(0, 30))}`);
+  console.log(`RENDERED_VISIBLE_CODE_HITS: ${visibleCodeHits.length}`);
+  for (const hit of visibleCodeHits.slice(0, 25)) console.log(`  ${hit}`);
+  console.log(`RUNTIME_ERRORS (${runtimeErrors.length}): ${JSON.stringify(runtimeErrors)}`);
+  console.log(`OVERFLOWS (${overflows.length}): ${JSON.stringify(overflows)}`);
+  console.log('RENDERED_BODY_PREVIEW:');
+  for (const snip of bodySnippets) console.log(snip);
+})().catch((err) => {
+  console.error(`OBSERVE_ERROR: ${err && err.stack ? err.stack : err}`);
+  process.exit(1);
+});

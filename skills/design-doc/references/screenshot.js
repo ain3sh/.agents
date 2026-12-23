@@ -79,7 +79,9 @@ async function checkOverflow(page, width, label) {
   }
   fs.mkdirSync(outDir, { recursive: true });
   for (const name of fs.readdirSync(outDir)) {
-    if (/^(scroll-.+|sample-.+)\.png$|^doc\.pdf$/.test(name)) fs.unlinkSync(path.join(outDir, name));
+    if (/^(?:scroll-(?:[a-z0-9_-]+-)?\d{2,}|sample-\d{2,}-.+)\.png$|^doc\.pdf$/.test(name)) {
+      fs.unlinkSync(path.join(outDir, name));
+    }
   }
 
   const errors = [];
@@ -124,8 +126,9 @@ async function checkOverflow(page, width, label) {
       }
       for (const [label, selector] of COMPONENTS) {
         if (sampled.has(label)) continue;
-        const el = page.locator(`${selector}:visible`).first();
-        if ((await el.count()) === 0) continue;
+        const visibleSelector = selector.split(',').map((s) => `${s.trim()}:visible`).join(', ');
+        const el = page.locator(visibleSelector).first();
+        if ((await el.count()) === 0 || !(await el.isVisible())) continue;
         await el.scrollIntoViewIfNeeded();
         const box = await el.boundingBox();
         if (!box || box.height <= 0) continue;
@@ -182,7 +185,6 @@ async function checkOverflow(page, width, label) {
 
   if (options.print) {
     await page.evaluate(() => {
-      document.querySelectorAll('[data-view]').forEach((v) => { v.hidden = false; });
       document.querySelectorAll('details').forEach((d) => { d.open = true; });
     });
     await page.emulateMedia({ media: 'print' });
