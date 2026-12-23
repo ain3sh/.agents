@@ -86,10 +86,11 @@ const CODE_RE = /\b(R0|R1|R2b|W1|W2|W3|W4|W5|W6|Cv|St|Dr|Th|Gate-A|SHIP|HOLD)\b/
     }
 
     const snap = await page.evaluate(() => {
-      function isShown(el) {
-        if (!el || el.nodeType !== 1) return false;
-        let cur = el;
-        let child = null;
+      function isShown(node) {
+        if (!node) return false;
+        let child = node.nodeType === 1 ? null : node;
+        let cur = node.nodeType === 1 ? node : node.parentElement;
+        if (!cur || cur.nodeType !== 1) return false;
         while (cur && cur.nodeType === 1) {
           if (cur.hidden) return false;
           const st = getComputedStyle(cur);
@@ -138,7 +139,7 @@ const CODE_RE = /\b(R0|R1|R2b|W1|W2|W3|W4|W5|W6|Cv|St|Dr|Th|Gate-A|SHIP|HOLD)\b/
       while ((node = walker.nextNode())) {
         const p = node.parentElement;
         if (!p || p.closest('script, style, noscript')) continue;
-        if (!isShown(p)) continue;
+        if (!isShown(node)) continue;
         const t = node.nodeValue.replace(/\s+/g, ' ').trim();
         if (t) chunks.push(t);
       }
