@@ -78,11 +78,6 @@ async function checkOverflow(page, width, label) {
     process.exit(1);
   }
   fs.mkdirSync(outDir, { recursive: true });
-  for (const name of fs.readdirSync(outDir)) {
-    if (/^(?:scroll-(?:[a-z0-9_-]+-)?\d{2,}|sample-\d{2,}-.+)\.png$|^doc\.pdf$/.test(name)) {
-      fs.unlinkSync(path.join(outDir, name));
-    }
-  }
 
   const errors = [];
   const browser = await launchBrowser(chromium);

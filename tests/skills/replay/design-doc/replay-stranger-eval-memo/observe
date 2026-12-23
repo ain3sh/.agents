@@ -16,7 +16,7 @@ if (!fs.existsSync(docPath)) {
   process.exit(0);
 }
 
-const repoRoot = process.env.SKILL_REPLAY_REPO || path.resolve(__dirname, '../../../..');
+const repoRoot = process.env.SKILL_REPLAY_REPO || path.resolve(__dirname, '../../../../..');
 const libPath = path.join(repoRoot, 'skills/design-doc/references/lib.js');
 if (!fs.existsSync(libPath)) {
   console.error(`OBSERVE_ERROR: shared lib.js not found at ${libPath}`);
@@ -89,14 +89,19 @@ const CODE_RE = /\b(R0|R1|R2b|W1|W2|W3|W4|W5|W6|Cv|St|Dr|Th|Gate-A|SHIP|HOLD)\b/
       function isShown(el) {
         if (!el || el.nodeType !== 1) return false;
         let cur = el;
+        let child = null;
         while (cur && cur.nodeType === 1) {
           if (cur.hidden) return false;
           const st = getComputedStyle(cur);
           if (st.display === 'none' || st.visibility === 'hidden') return false;
+          if (cur.tagName === 'DETAILS' && !cur.open && child) {
+            if (child.tagName !== 'SUMMARY' || cur.querySelector(':scope > summary') !== child) {
+              return false;
+            }
+          }
+          child = cur;
           cur = cur.parentElement;
         }
-        const closedDetails = el.closest('details:not([open])');
-        if (closedDetails && !el.closest('summary')) return false;
         return true;
       }
 

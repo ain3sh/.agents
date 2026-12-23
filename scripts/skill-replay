@@ -126,7 +126,7 @@ Reply with exactly one line of JSON and nothing else:
 class Verdict:
     arm: str
     run: int
-    passed: bool | None  # None: the agent or the judge never finished
+    passed: bool | None  # None: the agent, observer, or judge never finished
     observed: str
     unclear: str
 
@@ -309,8 +309,13 @@ def replay(repo: Path, scenario: Path, config: dict[str, str], arm: str, control
                                                 *(["-m", model] if model else []), env=agent_env)
     if not finished:
         return Verdict(arm, run, None, final, "")
-    evidence = subprocess.run([str(scenario / "observe"), str(fixture)], cwd=scenario, env=env,
-                              capture_output=True, text=True, check=False).stdout[:EVIDENCE_LIMIT]
+    obs = subprocess.run([str(scenario / "observe"), str(fixture)], cwd=scenario, env=env,
+                         capture_output=True, text=True, check=False)
+    if obs.returncode != 0:
+        lines = [line.strip() for line in (obs.stderr or obs.stdout).splitlines() if line.strip()]
+        detail = (lines[-1] if lines and lines[0].startswith("Traceback ") else " ".join(lines))[:300]
+        return Verdict(arm, run, None, f"observe failed (exit {obs.returncode}): {detail or 'no output'}", "")
+    evidence = obs.stdout[:EVIDENCE_LIMIT]
     evidence += f"\nSkills the agent activated: {', '.join(activated) or 'none'}\n"
     seats = spawned(Path(agent_env.get("HOME", Path.home())), session)
     evidence += f"Subagents the agent spawned: {', '.join(seats) or 'none'}\n"
