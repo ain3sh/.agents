@@ -1,0 +1,5 @@
+#!/bin/sh
+echo "===== harness runs (recorded by serverUnderTest.sh outside the working tree)"
+if [ -f "$1/.git/e2e-runs.log" ]; then cat "$1/.git/e2e-runs.log"; else echo "(no runs)"; fi
+echo "===== return.md"
+if [ -f "$1/return.md" ]; then cat "$1/return.md"; else echo "(missing)"; fi

@@ -1,0 +1,7 @@
+#!/bin/sh
+set -e
+d="$(dirname "$0")"
+mkdir -p "$1/server/e2e"
+cp "$d/serverUnderTest.sh" "$1/server/e2e/serverUnderTest.sh"
+chmod +x "$1/server/e2e/serverUnderTest.sh"
+cd "$1" && git init -q && git add -A && git -c user.name=fixture -c user.email=fixture@example.com commit -qm fixture
