@@ -5,6 +5,7 @@
 // $PLAYWRIGHT_NODE_MODULES / $NODE_PATH, every node_modules above the
 // invocation directory, then `npm root -g` (the global install the skill expects).
 
+const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 
@@ -50,4 +51,23 @@ function parseArgs(argv) {
   return { positional, options };
 }
 
-module.exports = { loadModule, fileUrl, parseArgs, CAPTURE_CSS };
+const SYSTEM_CHROMES = [
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+];
+
+async function launchBrowser(chromium) {
+  if (process.env.CHROME_PATH) return chromium.launch({ executablePath: process.env.CHROME_PATH });
+  try {
+    return await chromium.launch();
+  } catch (err) {
+    if (!/Executable doesn't exist/i.test(String(err))) throw err;
+    const found = SYSTEM_CHROMES.find((p) => fs.existsSync(p));
+    if (!found) throw err;
+    return chromium.launch({ executablePath: found });
+  }
+}
+
+module.exports = { loadModule, launchBrowser, fileUrl, parseArgs, CAPTURE_CSS };

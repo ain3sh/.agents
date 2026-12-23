@@ -522,6 +522,7 @@ footer.doc code { background: none; border: 0; padding: 0; color: var(--soft2); 
   h2, h3, h4, .slabel, .lhead, .chead, .bars-h, thead, .tt, ol.numbered .q { break-after: avoid; }
   /* Every chapter prints open (beforeprint), so the index and its controls have nothing to do on paper.
      Block flow, not grid: Chrome ignores break-after between grid rows. */
+  [data-view], [data-view][hidden] { display: block !important; }
   .report-bar, .tiles-label, .tiles { display: none; }
   .chap > summary { display: block; padding: 18pt 0 6pt; break-inside: avoid; break-after: avoid; }
   .chap > summary::after { display: none; }
@@ -539,6 +540,7 @@ table.decisions td:nth-child(2) { width: 36%; }
 .findings.alts .finding { scroll-margin-top: 90px; }
 .findings.alts .r .v { font: 400 13px/1.45 var(--sans); letter-spacing: -0.005em; }
 table.terms td.key { width: 170px; white-space: nowrap; }
+[data-view][hidden] { display: none; }
 /* Diagram motion (script at the end of body). Off under reduced motion and in print. */
 .mo-dot { fill: var(--accent); opacity: 0; pointer-events: none; }
 figure[data-motion="walk"] .mo-on { stroke: var(--accent) !important; stroke-width: 2px; }
@@ -592,14 +594,15 @@ Then strip the HTML to text and read all of it, including the collapsed sections
       <span class="chat-tip" role="status"></span>
     </div>
     -->
-    <!-- Optional: four numbers that carry the thesis. Values stay white;
-         .meter .fill --w shows a share of a whole. Delete if four numbers don't earn it. -->
+    <!-- Optional: place .metrics beside the claim or methodology that defines its units and baseline.
+         Include in the hero only when a returning audience already shares the system and baseline (e.g. a recurring perf retro).
     <div class="metrics">
       <div class="metric"><div class="mlabel">TODO label</div><div class="mval">TODO<span class="unit">%</span></div><div class="msub">TODO comparison or denominator</div><div class="meter"><div class="fill" style="--w: 47%"></div></div></div>
       <div class="metric"><div class="mlabel">TODO label</div><div class="mval">TODO<span class="den">/25</span></div><div class="msub">TODO comparison</div></div>
       <div class="metric"><div class="mlabel">TODO label</div><div class="mval">$TODO</div><div class="msub">TODO vs TODO <span class="pill ok"><i></i>Met</span></div></div>
       <div class="metric"><div class="mlabel">TODO label</div><div class="mval">TODO<span class="unit">min</span></div><div class="msub">TODO comparison</div></div>
     </div>
+    -->
   </div>
 </header>
 
@@ -613,9 +616,9 @@ Then strip the HTML to text and read all of it, including the collapsed sections
     <p class="hnote">TODO the caveat a careful reader would raise first.</p>
   </section>
 
-  <!-- Fig 1: the mechanism in motion, directly under the headline. Commission it at framing:
-       an animate-process .iso fragment pasted as-is (never inside figure.diagram), or a
-       show-me SVG with data-motion. It carries the explanation the proposal prose would. -->
+  <!-- Lead visual (when seeing it beats reading it): pick the lightest tier that answers the question —
+       a show-me SVG (optionally data-motion="walk"|"playhead"), a reader-driven [data-interactive] widget
+       (before/after stepper, simulator, hoverable chart), or an optional animate-process .iso fragment. -->
 
   <!-- Optional: dated updates on a living doc. Newest first; li.now marks the latest. -->
   <section class="entries" id="updates">
@@ -852,22 +855,54 @@ Then strip the HTML to text and read all of it, including the collapsed sections
   });
   var bar = document.querySelector("header.top nav");
   var links = bar ? Array.prototype.slice.call(bar.querySelectorAll("a")) : [];
-  // getElementById, not querySelector: source-derived ids like "1-what-we-asked" are invalid CSS selectors.
-  var secs = links.map(function (a) { return document.getElementById(a.getAttribute("href").slice(1)); });
-  var shown = -1;
-  function spy() {
-    var y = window.scrollY + 120, cur = -1;
-    secs.forEach(function (s, k) { if (s && s.getBoundingClientRect().top + window.scrollY <= y) cur = k; });
-    links.forEach(function (a, k) { a.classList.toggle("on", k === cur); });
-    // On phones the nav is a scrolling strip: keep the active link in view.
-    if (cur !== shown && cur >= 0 && bar.scrollWidth > bar.clientWidth) {
-      var a = links[cur];
-      bar.scrollLeft = a.offsetLeft - bar.offsetLeft - (bar.clientWidth - a.offsetWidth) / 2;
+  var views = Array.prototype.slice.call(document.querySelectorAll("[data-view]"));
+  if (views.length) {
+    var aliasMap = {};
+    views.forEach(function (v) {
+      var key = v.getAttribute("data-view");
+      if (key) aliasMap[key] = v;
+      (v.getAttribute("data-aliases") || "").split(",").forEach(function (al) {
+        al = al.trim();
+        if (al) aliasMap[al] = v;
+      });
+    });
+    function activateView(rawHash, scroll) {
+      var id = decodeURIComponent((rawHash || "").replace(/^#/, ""));
+      var direct = aliasMap[id] || null;
+      var anchor = !direct && id ? document.getElementById(id) : null;
+      var active = direct || (anchor && anchor.closest("[data-view]")) || views[0];
+      var activeKey = active.getAttribute("data-view");
+      views.forEach(function (v) { v.hidden = v !== active; });
+      links.forEach(function (a) {
+        var href = (a.getAttribute("href") || "").replace(/^#/, "");
+        a.classList.toggle("on", href === activeKey);
+      });
+      if (anchor) { openTo(anchor); anchor.scrollIntoView(); }
+      else if (scroll) { window.scrollTo(0, 0); }
     }
-    shown = cur;
+    window.addEventListener("hashchange", function () { activateView(location.hash, true); });
+    activateView(location.hash, false);
+  } else {
+    // getElementById, not querySelector: source-derived ids like "1-what-we-asked" are invalid CSS selectors.
+    var secs = links.map(function (a) { return document.getElementById(a.getAttribute("href").slice(1)); });
+    var shown = -1;
+    function spy() {
+      var y = window.scrollY + 120, cur = -1;
+      secs.forEach(function (s, k) { if (s && s.getBoundingClientRect().top + window.scrollY <= y) cur = k; });
+      links.forEach(function (a, k) { a.classList.toggle("on", k === cur); });
+      // On phones the nav is a scrolling strip: keep the active link in view.
+      if (cur !== shown && cur >= 0 && bar.scrollWidth > bar.clientWidth) {
+        var a = links[cur];
+        bar.scrollLeft = a.offsetLeft - bar.offsetLeft - (bar.clientWidth - a.offsetWidth) / 2;
+      }
+      shown = cur;
+    }
+    window.addEventListener("scroll", spy, { passive: true }); spy();
   }
-  window.addEventListener("scroll", spy, { passive: true }); spy();
-  window.addEventListener("beforeprint", function () { document.querySelectorAll("details").forEach(function (d) { d.open = true; }); });
+  window.addEventListener("beforeprint", function () {
+    views.forEach(function (v) { v.hidden = false; });
+    document.querySelectorAll("details").forEach(function (d) { d.open = true; });
+  });
 })();
 </script>
 <script>

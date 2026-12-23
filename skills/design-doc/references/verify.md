@@ -12,9 +12,12 @@ node $R/screenshot.js <abs.html> [out-dir] --print    # also doc.pdf (A4, print 
 ```
 
 Captures run at 1360px, 2x, with reduced motion (every motion off, the page
-settled) and every `<details>` opened, so the collapsed log is checked too. The
-scripts work on any HTML page and force `scroll-behavior: auto`, without which
-every segment would capture the top of the page.
+settled) and every `<details>` opened, so the collapsed log is checked too. When
+`[data-view]` panels exist, `screenshot.js` sweeps every view in order
+(`scroll-<view>-NN.png`). Every run fails on `console.error` / `pageerror` and
+probes horizontal overflow at 1360px and 390px. The scripts work on any HTML
+page and force `scroll-behavior: auto`, without which every segment would
+capture the top of the page.
 
 Modules resolve through `lib.js`: `$PLAYWRIGHT_NODE_MODULES`, `$NODE_PATH`,
 every `node_modules` above the CWD, then `npm root -g`. One global install
@@ -31,10 +34,10 @@ covers every project: `npm i -g playwright marked && playwright install chromium
   already passed a full sweep, and for `build-md.js` output, where one
   stylesheet renders every instance of a component the same way. Read every
   sample at high quality.
-- **Motion check** once before sharing: the sweep runs with reduced motion, so
-  capture Fig 1 and every `data-motion` figure after a few seconds with motion
-  on (animate-process `capture.mjs` on the doc, or a Playwright shot without
-  `reducedMotion`) and read them.
+- **Motion & interactive check** once before sharing: the sweep runs with
+  reduced motion, so verify any `data-motion` or `.iso` figure with motion on,
+  and click through each `[data-interactive]` widget's states (and verify zero
+  console errors and a readable default state under reduced motion / print).
 - **`--print` once before sharing**: check the PDF for clipped tables, split
   cards, and that the log printed open.
 
@@ -70,8 +73,10 @@ lost. The only sanctioned growth is a figure; prose height still shrinks, and
 - [ ] Every cited constant, path, and signature was verified with `rg`; PR/code disagreements are flagged.
 - [ ] Every sentence you wrote passed the **voice** sweep.
 
-**Reader** (RFC and memo; in report mode, flag gaps to the source's author)
-- [ ] The lede passes the zero-context test: plain problem + fix, no internal jargon, no leading non-goal.
+**Reader** (RFC, memo, and multi-view hub; in report mode, flag gaps to the source's author)
+- [ ] **Stranger Test**: every heading, hero, metric, chart axis, legend, and table header reads plainly to an engineer from another pod; no unexpanded internal run/case/ablation codes (`P1/P2`, `S1–S6`, `KEEP/DROP`).
+- [ ] The lede states plain problem + fix with no leading non-goal; no unexplained hero `.metrics` KPI billboard before the reader knows what the system does.
+- [ ] Methodology before numbers: eval sections define what "good" means and the baseline before showing scores or charts.
 - [ ] Context opens with the primer; every motivating ticket is described in the page.
 - [ ] No string says how the page was made or what its author was asked.
 
@@ -83,7 +88,8 @@ lost. The only sanctioned growth is a figure; prose height still shrinks, and
 - [ ] The Proposal walks one input through the shipped design end to end, in runtime order and present tense.
 - [ ] An RFC compares the status quo and every credible rival in Alternatives; Evidence rows are head to head on the same frame; the history grep in [structure](structure.md#the-final-design-not-the-prs-history) leaves no narration of the PR.
 - [ ] Decisions are one table that passed the smallest-vocabulary audit; at most two promoted cards, each with all four `dt` slots.
-- [ ] Fig 1 shows the mechanism moving under the headline, read from a motion capture; with motion on, `document.getAnimations()` is empty ~2s after load (no CSS loop; diagram motion runs by script and repeats only while its figure is on screen).
+- [ ] Visuals match their questions at the lightest tier that works (`show-me` diagram, `[data-interactive]` widget, or optional `animate-process` machine) and sit where their question arises; interactive states work with zero console errors; with motion on, `document.getAnimations()` is empty ~2s after load (no CSS loop at rest).
+- [ ] Layout complexity matches the need: focused 1-audience docs stay single-scroll; multi-view hubs (`[data-view]`) serve distinct audiences and print all views cleanly.
 - [ ] Open questions are ordered by leverage.
 - [ ] No TODO markers; no colophon, roster, meta-intros, or navigational sentences.
 - [ ] After any insertion, the lede and the section that owned the point were swept for duplication.
@@ -94,7 +100,8 @@ lost. The only sanctioned growth is a figure; prose height still shrinks, and
 - [ ] No viewport is a single unbroken paragraph block.
 - [ ] `doc.pdf` paginates without clipped tables or split cards.
 - [ ] `scrollHeight` after the content passes ≤ before, unless a figure was added; `prose.js` passes.
-- [ ] Orange marks only the primary path, labels, and the current timeline entry; controls stay grey; every motion is in the components Motion table; no status dots; no italics, shadows, glows, gradients, corner brackets, `//`, or ordinals nothing cites.
+- [ ] Zero console/page errors and zero horizontal overflow at 1360px and 390px.
+- [ ] Orange marks only the primary path, labels, active controls, and the current timeline entry; inactive controls stay grey; no ambient flourish (self-typing, scroll-gated reveals, idle pulses/loops, hover lifts, status dots, italics, shadows, glows, gradients, corner brackets, `//`, or uncited ordinals).
 
 **Publish**
 - [ ] A gist draft is under ~1 MB and passed the truncation check; a conjure deploy was asked for and its URL loads (see [publishing](publishing.md)).

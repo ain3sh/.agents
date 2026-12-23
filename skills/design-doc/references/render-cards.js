@@ -5,7 +5,7 @@
 //   node render-cards.js <cards.html> [out-dir]   (out-dir defaults to the html's directory)
 
 const path = require('path');
-const { loadModule, fileUrl } = require('./lib');
+const { loadModule, launchBrowser, fileUrl } = require('./lib');
 
 const { chromium } = loadModule('playwright');
 
@@ -16,7 +16,7 @@ const { chromium } = loadModule('playwright');
     process.exit(1);
   }
   const outDir = path.resolve(outArg || path.dirname(path.resolve(src)));
-  const browser = await chromium.launch();
+  const browser = await launchBrowser(chromium);
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 });
   await page.goto(fileUrl(src), { waitUntil: 'networkidle' });
   await page.evaluate(() => document.fonts.ready);
