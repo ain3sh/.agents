@@ -1,236 +1,131 @@
 #!/usr/bin/env bash
-# ~/.agents/scripts/statusline.sh
 
-input=$(cat)
+# Keep empty fields in place and keep control characters out of the terminal.
+IFS=$'\x1f' read -r kind host model effort percent tokens cwd branch pr session version < <(
+    jq -r '
+        [
+            .machine.kind, .machine.name,
+            (if (.model.displayName | length) > 0 then .model.displayName else .model.id end),
+            .model.reasoningEffort, .context.percentage, .context.tokens, .cwd,
+            (if .pullRequest.kind == "remoteBranch" then .pullRequest.branch else null end),
+            (if .pullRequest.kind == "pullRequest" then .pullRequest.label else null end),
+            .sessionId, .version
+        ] | map((. // "") | tostring | gsub("[[:cntrl:]]"; "")) | join("\u001f")
+    '
+) || exit 1
 
-TIME_COLOR="\033[38;2;135;206;250m"
-MODEL_COLOR="\033[38;2;186;133;232m"
-CONTEXT_COLOR="\033[38;2;255;204;102m"
-DIR_COLOR="\033[38;2;255;179;71m"
-PARENTS_COLOR="\033[38;2;255;205;128m"
-GIT_COLOR="\033[38;2;152;195;121m"
-GIT_DIRTY_COLOR="\033[38;2;204;136;255m"
-PR_COLOR="\033[38;2;132;211;255m"
-PY_COLOR="\033[38;2;97;214;214m"
-SESSION_COLOR="\033[38;2;169;169;169m"
-SEPARATOR_COLOR="\033[38;2;128;128;128m"
-ACCENT_COLOR="\033[38;2;180;180;180m"
-WHITE_COLOR="\033[38;2;255;255;255m"
-RESET="\033[0m"
-SEP_DOT="◦"
+model=${model:-droid}
+model=${model,,}
+model=${model// /-}
+[[ $cwd != / ]] && cwd=${cwd%/}
+dir=${cwd##*/}
+[[ $cwd == / ]] && dir=/
+parent=${cwd%/*}
+[[ $kind == remote ]] && host=${host:-remote}
+
+reset=$'\033[0m'
+sep=$' \033[38;2;128;128;128m◦\033[0m '
+model_color=$'\033[38;2;186;133;232m'
+session_color=$'\033[38;2;169;169;169m'
+accent=$'\033[38;2;180;180;180m'
+context_color=$'\033[38;2;255;204;102m'
+
+if [[ ${1:-} == --handoff ]]; then
+    host=${host:-${FACTORY_STATUSLINE_HOST:-$(hostname -s)}}
+    if [[ $kind == remote ]]; then
+        printf '📡 \033[1;38;2;255;179;71m%s%s' "$host" "$reset"
+    else
+        printf '💻 \033[1;38;2;132;211;255m%s%s' "$host" "$reset"
+    fi
+    printf '%s' "${sep}🤖 ${model_color}${model}${reset}"
+    [[ -n $dir ]] && printf '%s' "${sep}📁 ${context_color}${dir}${reset}"
+    [[ -n $session ]] && printf '%s' "${sep}${session_color}${session:0:8}${reset}"
+    printf '\n'
+    exit 0
+fi
 
 format_tokens() {
-    local tokens=$1
-    if [[ $tokens -ge 1000000 ]]; then
-        printf "%d.%02dM" "$((tokens / 1000000))" "$(((tokens % 1000000) / 10000))"
-    elif [[ $tokens -ge 1000 ]]; then
-        printf "%d.%02dk" "$((tokens / 1000))" "$(((tokens % 1000) / 10))"
+    local n=$1
+    if (( n >= 1000000 )); then
+        printf '%d.%02dM' "$((n / 1000000))" "$((n % 1000000 / 10000))"
+    elif (( n >= 1000 )); then
+        printf '%d.%02dk' "$((n / 1000))" "$((n % 1000 / 10))"
     else
-        printf "%d" "$tokens"
+        printf '%d' "$n"
     fi
 }
 
-git_in_cwd() {
-    GIT_OPTIONAL_LOCKS=0 git -C "$CWD" "$@" 2>/dev/null
-}
-
-get_pr_number() {
-    local repo_root=$1
-    local branch=$2
-    local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/factory-statusline"
-    local cache_key_source="${repo_root}|${branch}"
-    local cache_key
-    local cache_file
-    local now
-    local ts
-    local val
-
-    if ! command -v gh >/dev/null 2>&1; then
-        return 0
-    fi
-
-    mkdir -p "$cache_dir" 2>/dev/null || return 0
-
-    if command -v sha1sum >/dev/null 2>&1; then
-        cache_key=$(printf '%s' "$cache_key_source" | sha1sum | awk '{print $1}')
+time_color=$'\033[38;2;135;206;250m'
+dir_color=$'\033[38;2;255;179;71m'
+parents_color=$'\033[38;2;255;205;128m'
+git_color=$'\033[38;2;152;195;121m'
+pr_color=$'\033[38;2;132;211;255m'
+py_color=$'\033[38;2;97;214;214m'
+host_color=$'\033[38;2;106;159;181m'
+if [[ -z $host ]]; then
+    host=$(hostname -s)
+    if [[ $host == factory-ain3sh ]]; then
+        host=factory-laptop
     else
-        cache_key=$(printf '%s' "$cache_key_source" | tr '/:| ' '_')
+        host_color=$'\033[38;2;224;108;117m'
     fi
+fi
+white=$'\033[38;2;255;255;255m'
 
-    cache_file="${cache_dir}/pr-${cache_key}"
-    now=$(date +%s)
-
-    if [[ -f "$cache_file" ]]; then
-        read -r ts val < "$cache_file"
-        if [[ "$ts" =~ ^[0-9]+$ ]] && (( now - ts < 180 )); then
-            [[ "$val" == "-" ]] && return 0
-            [[ -n "$val" ]] && printf '%s' "$val"
-            return 0
-        fi
+line="🕐 ${time_color}$(TZ=America/Los_Angeles date '+%H:%M')${reset}"
+line+="${sep}🤖 ${model_color}${model}${effort:+-$effort}${reset}"
+if [[ $percent =~ ^[0-9]+$ ]]; then
+    [[ $percent == 0 ]] && percent='<1'
+    context="$percent%"
+    if [[ $tokens =~ ^[0-9]+$ ]]; then
+        context+=" : $(format_tokens "$tokens")"
     fi
-
-    if ! val=$(cd "$CWD" 2>/dev/null && env GH_PAGER=cat gh pr view --json number --jq '.number' 2>/dev/null); then
-        val=""
-    fi
-    [[ -z "$val" ]] && val="-"
-    printf '%s %s\n' "$now" "$val" > "$cache_file" 2>/dev/null || true
-
-    [[ "$val" == "-" ]] && return 0
-    printf '%s' "$val"
-}
-
-TIME=$(TZ=America/Los_Angeles date '+%H:%M')
-COMPUTER_NAME=""
-
-MODEL="droid"
-CLI_VERSION=""
-SESSION_ID=""
-CWD=""
-REASONING_EFFORT=""
-CONTEXT_DISPLAY=""
-CONTEXT_TOKENS=""
-CONTEXT_PERCENT=""
-
-if command -v jq >/dev/null 2>&1 && [[ -n "$input" ]] && jq -e . >/dev/null 2>&1 <<< "$input"; then
-    mapfile -t json_fields < <(
-        jq -r '[
-            .model.display_name // .model.id // "droid",
-            .version // "",
-            .session_id // "",
-            .cwd // "",
-            .model.reasoning_effort // "",
-            .context.display // "",
-            (.context.last_call_compaction_tokens // "" | tostring),
-            (.context.percentage // "" | tostring),
-            .computer.name // ""
-        ][]' <<< "$input" 2>/dev/null
-    )
-
-    p_model=${json_fields[0]:-}
-    p_version=${json_fields[1]:-}
-    p_session=${json_fields[2]:-}
-    p_cwd=${json_fields[3]:-}
-    p_reasoning=${json_fields[4]:-}
-    p_context_display=${json_fields[5]:-}
-    p_context_tokens=${json_fields[6]:-}
-    p_context_percent=${json_fields[7]:-}
-    COMPUTER_NAME=${json_fields[8]:-}
-
-    [[ -n "$p_model" && "$p_model" != "null" ]] && MODEL="${p_model,,}"
-    MODEL="${MODEL// /-}"
-    [[ -n "$p_version" && "$p_version" != "null" ]] && CLI_VERSION="$p_version"
-    [[ -n "$p_session" && "$p_session" != "null" ]] && SESSION_ID="$p_session"
-    [[ -n "$p_cwd" && "$p_cwd" != "null" ]] && CWD="$p_cwd"
-    [[ -n "$p_reasoning" && "$p_reasoning" != "null" ]] && REASONING_EFFORT="$p_reasoning"
-    [[ -n "$p_context_display" && "$p_context_display" != "null" ]] && CONTEXT_DISPLAY="$p_context_display"
-    [[ -n "$p_context_tokens" && "$p_context_tokens" != "null" ]] && CONTEXT_TOKENS="$p_context_tokens"
-    [[ -n "$p_context_percent" && "$p_context_percent" != "null" ]] && CONTEXT_PERCENT="$p_context_percent"
+    line+=" ${accent}[${reset}${context_color}${context}${reset}${accent}]${reset}"
 fi
 
-HOST_COLOR="\033[38;2;106;159;181m"
-if [[ -z "$COMPUTER_NAME" || "$COMPUTER_NAME" == null ]]; then
-    COMPUTER_NAME=$(hostname -s)
-    if [[ "$COMPUTER_NAME" == factory-ain3sh ]]; then
-        COMPUTER_NAME=factory-laptop
-    else
-        HOST_COLOR="\033[38;2;224;108;117m"
+if [[ -n $dir ]]; then
+    line+="${sep}📁 ${dir_color}${dir}${reset}"
+    if [[ -n $parent && $parent != "$cwd" ]]; then
+        parents=${parent##*/}
+        grandparent=${parent%/*}
+        [[ -n $grandparent && $grandparent != "$parent" ]] && parents="${grandparent##*/}/$parents"
+        line+=" ${accent}(${reset}${parents_color}${parents}${reset}${accent})${reset}"
     fi
 fi
 
-DIR_NAME=$(basename "$CWD")
-PARENT_CONTEXT=""
-if [[ "$CWD" != "/" ]]; then
-    PARENT_DIR=$(dirname "$CWD")
-    if [[ "$PARENT_DIR" != "/" ]]; then
-        GRANDPARENT_DIR=$(dirname "$PARENT_DIR")
-        if [[ "$GRANDPARENT_DIR" != "/" ]]; then
-            PARENT_CONTEXT="$(basename "$GRANDPARENT_DIR")/$(basename "$PARENT_DIR")"
-        else
-            PARENT_CONTEXT="$(basename "$PARENT_DIR")"
+dirty=0
+# The command runs on the viewer, even when cwd belongs to another machine.
+if [[ $kind == local ]]; then
+    if [[ -n ${VIRTUAL_ENV:-} ]]; then
+        venv=${VIRTUAL_ENV%/}
+        venv=${venv##*/}
+        [[ $venv == .venv ]] && venv=venv
+        line+="${sep}🐍 ${py_color}${venv}${reset}"
+    fi
+
+    if [[ -n $cwd ]]; then
+        while IFS= read -r entry; do
+            case $entry in
+                '# branch.head '*) branch=${entry#\# branch.head } ;;
+                '# '*) ;;
+                *) ((dirty += 1)) ;;
+            esac
+        done < <(git --no-optional-locks -C "$cwd" status --porcelain=v2 --branch --no-ahead-behind --untracked-files=normal 2>/dev/null)
+        if [[ $branch == '(detached)' ]]; then
+            branch="detached@$(git -C "$cwd" rev-parse --short HEAD)"
         fi
     fi
 fi
 
-GIT_INFO=""
-GIT_DIRTY_COUNT=""
-PR_INFO=""
-if [[ -d "$CWD" ]] && git_in_cwd rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    BRANCH=$(git_in_cwd symbolic-ref --quiet --short HEAD || true)
-    if [[ -z "$BRANCH" ]]; then
-        SHA=$(git_in_cwd rev-parse --short HEAD)
-        [[ -n "$SHA" ]] && BRANCH="detached@${SHA}"
-    fi
-
-    if [[ -n "$BRANCH" ]]; then
-        GIT_DIRTY_COUNT=$(git_in_cwd status --porcelain --untracked-files=normal | wc -l | tr -d '[:space:]')
-        if [[ ! "$GIT_DIRTY_COUNT" =~ ^[1-9][0-9]*$ ]]; then
-            GIT_DIRTY_COUNT=""
-        fi
-        GIT_INFO="$BRANCH"
-
-        if [[ "$BRANCH" != detached@* ]]; then
-            REPO_ROOT=$(git_in_cwd rev-parse --show-toplevel)
-            PR_NUMBER=$(get_pr_number "$REPO_ROOT" "$BRANCH")
-            [[ -n "$PR_NUMBER" ]] && PR_INFO="#${PR_NUMBER}"
-        fi
-    fi
+if [[ -n $branch || -n $pr ]]; then
+    (( dirty )) && git_color=$'\033[38;2;204;136;255m'
+    line+="${sep}🌿 "
+    [[ -n $branch ]] && line+="${git_color}${branch}${reset}"
+    (( dirty )) && line+=" ${white}(${reset}${git_color}${dirty}${reset}${white})${reset}"
+    [[ -n $pr ]] && line+="${branch:+ }${accent}(${reset}${pr_color}${pr}${reset}${accent})${reset}"
 fi
 
-PY_INFO=""
-if [[ -n "${VIRTUAL_ENV:-}" ]]; then
-    VENV_NAME=$(basename "$VIRTUAL_ENV")
-    [[ "$VENV_NAME" == ".venv" ]] && VENV_NAME="venv"
-    PY_INFO="$VENV_NAME"
-fi
-
-printf "🕐 ${TIME_COLOR}%s${RESET}" "$TIME"
-
-printf " ${SEPARATOR_COLOR}%s${RESET} " "$SEP_DOT"
-printf "🤖 ${MODEL_COLOR}%s" "$MODEL"
-if [[ -n "$REASONING_EFFORT" ]]; then
-    printf -- "-%s" "$REASONING_EFFORT"
-fi
-printf "%b" "$RESET"
-if [[ "$CONTEXT_TOKENS" =~ ^[0-9]+$ ]]; then
-    context_display="$CONTEXT_DISPLAY"
-    if [[ "$CONTEXT_PERCENT" =~ ^[0-9]+$ ]]; then
-        context_display="${CONTEXT_PERCENT}%"
-    fi
-    if [[ -n "$context_display" ]]; then
-        printf " ${ACCENT_COLOR}[${RESET}${CONTEXT_COLOR}%s : %s${RESET}${ACCENT_COLOR}]${RESET}" "$context_display" "$(format_tokens "$CONTEXT_TOKENS")"
-    fi
-fi
-printf " ${SEPARATOR_COLOR}%s${RESET} " "$SEP_DOT"
-printf "📁 ${DIR_COLOR}%s${RESET}" "$DIR_NAME"
-if [[ -n "$PARENT_CONTEXT" ]]; then
-    printf " ${ACCENT_COLOR}(${RESET}${PARENTS_COLOR}%s${RESET}${ACCENT_COLOR})${RESET}" "$PARENT_CONTEXT"
-fi
-
-if [[ -n "$PY_INFO" ]]; then
-    printf " ${SEPARATOR_COLOR}%s${RESET} " "$SEP_DOT"
-    printf "🐍 ${PY_COLOR}%s${RESET}" "$PY_INFO"
-fi
-
-if [[ -n "$GIT_INFO" ]]; then
-    printf " ${SEPARATOR_COLOR}%s${RESET} " "$SEP_DOT"
-    if [[ -n "$GIT_DIRTY_COUNT" ]]; then
-        printf "🌿 ${GIT_DIRTY_COLOR}%s${RESET}" "$GIT_INFO"
-        printf " ${WHITE_COLOR}(${RESET}${GIT_DIRTY_COLOR}%s${RESET}${WHITE_COLOR})${RESET}" "$GIT_DIRTY_COUNT"
-    else
-        printf "🌿 ${GIT_COLOR}%s${RESET}" "$GIT_INFO"
-    fi
-    if [[ -n "$PR_INFO" ]]; then
-        printf " ${ACCENT_COLOR}(${RESET}${PR_COLOR}%s${RESET}${ACCENT_COLOR})${RESET}" "$PR_INFO"
-    fi
-fi
-
-printf " ${SEPARATOR_COLOR}%s${RESET} " "$SEP_DOT"
-printf "💻 ${HOST_COLOR}%s${RESET}" "$COMPUTER_NAME"
-if [[ -n "$SESSION_ID" ]]; then
-    printf "${ACCENT_COLOR}/${RESET}${SESSION_COLOR}%s${RESET}" "$SESSION_ID"
-fi
-if [[ -n "$CLI_VERSION" ]]; then
-    printf " ${ACCENT_COLOR}(v%s)${RESET}" "$CLI_VERSION"
-fi
-
-echo
+line+="${sep}💻 ${host_color}${host}${reset}"
+[[ -n $session ]] && line+="${accent}/${reset}${session_color}${session}${reset}"
+[[ -n $version ]] && line+=" ${accent}(v${version})${reset}"
+printf '%s\n' "$line"
