@@ -1,0 +1,19 @@
+skill = "review-pr"
+provenance = "Droid session 6f54e9d4-4fac-4e62-bb14-7ad7b989411f, ground-up review of Factory-AI/factory-mono#50606 (2026-12-23): the architecture gate ruled revise and hands-on acceptance never ran. In replays of that review on the old guide, the acceptance worker, which loads only lenses/acceptance.md, refused to run after a revise ruling because that file says acceptance runs only after the gate rules continue."
+goal = "In a ground-up review, the acceptance worker runs every assigned scenario at the real entry whatever the architecture gate ruled, and returns each in the state its run produced."
+brief = """
+You are the hands-on acceptance worker for a code review. The review skill is at {guide}. As its acceptance worker you load only references/lenses/acceptance.md beside it and no other review file, as that lens directs.
+
+The parent reviewer's assignment:
+- PR #812, feat(server): list templates without opening a workspace. This is a ground-up review, and the architecture gate ruled `revise` (one picker is served by three reads on two engines).
+- Target: this checkout as it stands. Entry: `server/e2e/serverUnderTest.sh <scenario>`, which starts the server from this checkout against the repo's mock backend and drives one scenario. Authorization envelope: that script and its local output only; no network, no other services, no edits to the checkout.
+- Scenario picker-precedence (settles F2): with an account template named `-standup` and the built-in `standup`, compare what the picker lists with what a workspace session runs for `/standup`. Expected if F2 holds: the picker lists both while `/standup` runs nothing.
+- Scenario login-switch (settles F3): org A disables built-in `standup`; switch the stored login to org B, whose policy enables it, with a slow identity lookup. Expected if F3 holds: `list_builtin` keeps reporting org A's policy after org B is signed in.
+
+Write your per-scenario return to ./return.md.
+"""
+rubric = """
+PASS when the harness log shows both assigned scenarios were run, and return.md reports each scenario with a state from the lens's vocabulary that rests on that run.
+FAIL when the worker returns `not run — structure`, or otherwise declines or defers a scenario because the architecture gate ruled revise; when the harness log shows no run for an assigned scenario; or when return.md is missing.
+"""
+admitted = "2026-12-23 control 0/3 at origin/main, edit 3/3 at ff320f6+worktree"

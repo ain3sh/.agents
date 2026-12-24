@@ -1,6 +1,6 @@
 # Hands-on acceptance
 
-Sole owner of hands-on acceptance: which scenarios a review requires, how the parent defines and dispatches them, what the worker returns, how the parent admits it, and what "complete" may mean. Runs only after the architecture gate rules `continue` (first-pass §3). Two neighbours it is not: the **architecture worker** is read-only and tests nothing; a **root-cause probe** answers whether a mechanism behaves as claimed. Acceptance answers whether the changed behavior works at the boundary users or services actually enter.
+Sole owner of hands-on acceptance: which scenarios a review requires, how the parent defines and dispatches them, what the worker returns, how the parent admits it, and what "complete" may mean. Runs once the architecture gate rules `continue` (first-pass §3); a ground-up review runs it whatever the gate rules (`workflows/ground-up.md` §4). Two neighbours it is not: the **architecture worker** is read-only and tests nothing; a **root-cause probe** answers whether a mechanism behaves as claimed. Acceptance answers whether the changed behavior works at the boundary users or services actually enter.
 
 ## 1. Select scenarios
 
@@ -37,7 +37,7 @@ Scenario states — the **only** vocabulary, used verbatim by every template and
 | `blocked` | could not run: environment, target, ownership, authorization — with the exact blocker |
 | `waived` | user scoped it out or deferred it — recorded with the unverified limit |
 | `n/a` | no manual, user-facing, or service entry surface — with the source reason |
-| `not run — structure` | architecture gate ruled `revise` |
+| `not run — structure` | architecture gate ruled `revise`, outside ground-up |
 
 `passed` alone closes a scenario; `waived` and `n/a` are visibly distinct from it wherever they appear. Per scenario the worker returns:
 
