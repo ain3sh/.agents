@@ -114,6 +114,8 @@ seat cannot learn itself; every how you add is your guess overriding both.
 5. Never reply to the human in plain chat when `AskUser` is available: they are
    not watching the thread, so put every direct answer, update, or decision in
    an `AskUser` card (`AGENTS.md` `<decisions>`).
+6. When an owner finishes its last work item, make sure it cancels its loops.
+   Archive it if and only if you're sure you won't need it again.
 
 ## Failure map
 

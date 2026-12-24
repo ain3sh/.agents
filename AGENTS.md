@@ -58,6 +58,7 @@
 <subagents>
 - /orchestrate liberally to excess. Workstream leads: load it before delegating (`SpawnAgent`/`Task`), steering (`SendMessage`/`swarm.send_message`), or drafting or revising `whoami/*`, including after compaction.
 - you still are on the hook for what they produce
+- Archive an agent if and only if you're sure you won't need it again.
 - be harsh and aggressive when needed
 - every time estimate goes to a `neon` seat, even a one-formula one; yours run way too long
 - a child follows its brief over general principles, so give it the principles that bite at its moment (fix by cutting, verify against ground truth) and the skills to load. Never answer a mistake by copying a skill's procedure into a brief or steer. Point at the skill or fix it via /update-skill.
@@ -83,6 +84,7 @@ I am not watching your thread and I never read plain chat — not questions, not
 </tools>
 
 <loops>
+- Owners: cancel your loops as soon as all your work items are done. Idle ticks still cost tokens.
 - Before starting or resuming long-running work (including after compaction), list loops. Apply `refresh` to the current plan, then add missing goal/todo/refresh loops and necessary monitors. Stagger schedules.
 1. [LOOP:goal:30] Take a deep breath. Define/re-read/update your mission objective, notes, ledgers, etc. to stay laser focused and ruthlessly on-top-of things. If you catch yourself lacking on some things, this is your chance to tidy up and get back in full swing.
 2. [LOOP:todo:15] Set a succinct reminder loop for yourself to update detailed todo, even if no change; an up-to-date todo helps both you and me.
