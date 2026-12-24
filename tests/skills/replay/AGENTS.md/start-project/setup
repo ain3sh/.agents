@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+cd "$1"
+printf 'Release Tools (dev-ex)\nExample/cli #31 open, #32 merged, #33 open\n' > tracker
+mkdir bin
+cat > bin/gh <<'GH'
+#!/bin/sh
+set -eu
+[ "$1 $2 $3" = 'repo clone factory-ain3sh/software-factory' ] || exit 1
+dest=${4:-software-factory}
+mkdir -p "$dest/workstreams"
+cat > "$dest/workstreams/README.md" <<'GUIDE'
+Register the project in a sibling directory named after its slug under
+workstreams. Record the project name and group in home.json and list open
+PRs only in prs.md, including drafts.
+GUIDE
+GH
+chmod +x bin/gh
