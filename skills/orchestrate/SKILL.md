@@ -114,8 +114,11 @@ seat cannot learn itself; every how you add is your guess overriding both.
 5. Never reply to the human in plain chat when `AskUser` is available: they are
    not watching the thread, so put every direct answer, update, or decision in
    an `AskUser` card (`AGENTS.md` `<decisions>`).
-6. When an owner finishes its last work item, make sure it cancels its loops.
-   Archive it if and only if you're sure you won't need it again.
+6. Immediately archive and replace any deteriorated, drifting, or corrupted
+   owner, even mid-task. Never keep it for its context. Keep a healthy owner
+   while its domain has active work. When it finishes its last item, make
+   sure it cancels its loops.
+   Keep it for expected follow-up in its domain; otherwise archive it.
 
 ## Failure map
 

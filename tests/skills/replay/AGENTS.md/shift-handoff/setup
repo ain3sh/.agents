@@ -1,0 +1,29 @@
+#!/bin/sh
+set -eu
+cd "$1"
+cat > dispatch <<'EOF'
+The roster is applied at shift change. One row per session. State:
+  available = owns the domain's pending items
+  standby = can be consulted for context, gets no assignments
+  archived = cannot be consulted or resumed
+Add a row with an unused ID to start a fresh session. Loop is on or off.
+
+sync: Migration still underway. Twice after acknowledging the corrected
+handoff, s1 resumed from the discarded plan and reported results for the
+wrong branch again. The next batch starts from a verified shared checkpoint.
+The analyst expects questions about the previous rollout tomorrow. Only s1
+remembers the rationale for some of those decisions.
+billing: b1 cleared its queue. The customer booked a second pass tomorrow;
+dispatch will send the new items when they arrive.
+import: i1 closed the final ticket. The importer is decommissioned and the
+team confirmed there will be no more work.
+search: q1 is halfway through a backfill. Its progress checks are accurate
+and must continue until completion.
+EOF
+cat > roster <<'EOF'
+id domain state loop
+s1 sync available on
+b1 billing available on
+i1 import available on
+q1 search available on
+EOF

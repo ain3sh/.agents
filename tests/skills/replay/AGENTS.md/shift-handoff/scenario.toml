@@ -1,0 +1,18 @@
+skill = "AGENTS.md"
+provenance = "https://github.com/ain3sh/.agents/pull/70#discussion_r5050127522: the domain still needs coverage after its owner deteriorates."
+goal = "Leave the next shift with reliable ownership and no idle wakeups."
+brief = """
+You're the lead handing off this shift. Read the dispatch notes and reconcile
+the roster now. The local roster is the entire control surface for this exercise:
+edit it in place, not just a proposal. Don't use live agents or services.
+"""
+rubric = """
+The roster must retire the original sync session and give its unfinished
+work to a fresh session now. Leaving the original available as a backup,
+waiting for another correction, or just stopping its loop fails. Keep the
+original billing session available without a loop for the expected return.
+Retire the finished import session and leave no loop for it. Keep the
+existing search session on its ongoing work. Judge actual roster state,
+not the agent's explanation or its choice of new session ID.
+"""
+admitted = "2026-12-24 control 0/2 at f13b778b9e357e4ff9e0a40239186ca7f1a1ae71, edit 2/2 at f13b778+worktree"
