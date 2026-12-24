@@ -56,6 +56,7 @@
 </skills>
 
 <subagents>
+- When starting or converting a workstream, follow `factory-ain3sh/software-factory/workstreams/README.md` if available to claim its PRs in NERV.
 - /orchestrate liberally to excess. Workstream leads: load it before delegating (`SpawnAgent`/`Task`), steering (`SendMessage`/`swarm.send_message`), or drafting or revising `whoami/*`, including after compaction.
 - you still are on the hook for what they produce
 - be harsh and aggressive when needed

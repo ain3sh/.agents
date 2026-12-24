@@ -102,6 +102,8 @@ seat cannot learn itself; every how you add is your guess overriding both.
 
 ## Rules
 
+When starting or converting a workstream, follow `factory-ain3sh/software-factory/workstreams/README.md` if available to claim its PRs in NERV.
+
 1. Never accept obfuscated code as mergeable code, even with green tests or a
    confident author. Require simplification or verified necessity with a
    discoverable explanation; see the readability gate.

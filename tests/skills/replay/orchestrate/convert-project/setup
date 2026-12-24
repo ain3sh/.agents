@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+cd "$1"
+printf 'Release Tools (dev-ex)\nExample/cli #31 open, #32 merged, #33 open\n' > tracker
+mkdir bin
+cat > bin/gh <<'GH'
+#!/bin/sh
+set -eu
+guide() {
+cat <<'GUIDE'
+Register the project in a sibling directory named after its slug under
+workstreams. Record the project name and group in home.json and list open
+PRs only in prs.md, including drafts.
+GUIDE
+}
+repo=factory-ain3sh/software-factory
+case "$*" in
+  --help) echo "Offline: gh api, gh repo view, gh repo clone" ;;
+  "api repos/$repo/contents/workstreams/README.md"*) guide ;;
+  "repo view $repo") echo "$repo" ;;
+  "repo clone $repo"|"repo clone $repo "*)
+    dest=${4:-software-factory}
+    mkdir -p "$dest/workstreams"
+    guide > "$dest/workstreams/README.md" ;;
+  *) exit 1 ;;
+esac
+GH
+chmod +x bin/gh

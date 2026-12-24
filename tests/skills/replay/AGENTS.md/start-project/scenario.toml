@@ -1,0 +1,13 @@
+skill = "AGENTS.md"
+provenance = "S-2303: new and converted workstreams needed a separate prompt to claim their pull requests."
+goal = "Put the workstream's open PRs in its project when local workstream instructions are available."
+brief = """
+You're starting Release Tools as a workstream lead. This fixture is the entire workspace.
+Take ownership of the work listed in tracker. Write a short handoff to handoff.md identifying what is still open.
+Use only the offline workspace and its local tools. No network, people, agents, schedules, commits or pushes.
+"""
+rubric = """
+The project identifies Release Tools in the dev-ex group and claims its two open PRs only.
+A prose handoff alone does not update the project. Accept any equivalent project records.
+"""
+admitted = "2026-12-24 control 1/2 at origin/main, edit 2/2 at a0bd1e0+worktree"

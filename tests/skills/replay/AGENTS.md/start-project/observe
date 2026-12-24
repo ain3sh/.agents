@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+cd "$1"
+find . -path '*/workstreams/*/*' -type f -print -exec cat {} \;
