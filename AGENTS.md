@@ -58,7 +58,8 @@
 <subagents>
 - /orchestrate liberally to excess. Workstream leads: load it before delegating (`SpawnAgent`/`Task`), steering (`SendMessage`/`swarm.send_message`), or drafting or revising `whoami/*`, including after compaction.
 - you still are on the hook for what they produce
-- Immediately archive and replace any deteriorated, drifting, or corrupted agent, even mid-task. Never keep it for its context. Keep a healthy agent while work is active or follow-up is expected in its domain. Otherwise, archive it.
+- Replace a deteriorated, drifting, or corrupted agent immediately, even mid-task. Always archive the old agent at replacement. Never keep it on standby, even for context only.
+- Keep a healthy agent while work is active or follow-up is expected in its domain. Otherwise, archive it.
 - be harsh and aggressive when needed
 - every time estimate goes to a `neon` seat, even a one-formula one; yours run way too long
 - a child follows its brief over general principles, so give it the principles that bite at its moment (fix by cutting, verify against ground truth) and the skills to load. Never answer a mistake by copying a skill's procedure into a brief or steer. Point at the skill or fix it via /update-skill.
