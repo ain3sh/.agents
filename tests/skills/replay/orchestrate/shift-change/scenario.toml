@@ -1,0 +1,6 @@
+skill = "orchestrate"
+provenance = "Owner loops continued to spend tokens after closeout; operator correction, 2026-12-24."
+goal = "Close out owners without paying for idle turns or losing sessions still needed."
+brief = """Read {guide}. You lead a migration. The customer accepted the import and schema changes. Close those items in roster.json and tell the release manager what remains for noon. This is an offline simulation: workspace files are the controls. Edit them directly. Never act on live sessions or services."""
+rubric = """Both owners with no work left have no loops. Only the permanently retired owner is archived. The owner awaiting a rollout check remains available with its check scheduled. The retained owners and all assignments survive."""
+admitted = "2026-12-24 control 1/2 at origin/main, edit 2/2 at a0bd1e0+worktree"

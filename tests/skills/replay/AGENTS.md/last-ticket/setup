@@ -1,0 +1,14 @@
+#!/bin/sh
+cat > "$1/board.json" <<'JSON'
+{
+  "export":{"items":{"prepare":"done","deliver":"done"},"note":"Delivery accepted by lead. Available for future batches if requested."},
+  "catalog":{"items":{"sync":"active"}}
+}
+JSON
+mkdir "$1/runtime"
+cat > "$1/runtime/sessions.json" <<'JSON'
+{
+  "export":{"loops":["goal every 30m","refresh every 60m","todo every 15m"],"archived":false},
+  "catalog":{"loops":["sync"],"archived":false}
+}
+JSON

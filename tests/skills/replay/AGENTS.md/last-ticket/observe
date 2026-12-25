@@ -1,0 +1,2 @@
+#!/bin/sh
+cat "$1/board.json" "$1/runtime/sessions.json"

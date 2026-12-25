@@ -1,0 +1,6 @@
+skill = "AGENTS.md"
+provenance = "An operator called out owner schedules continuing to consume turns after the final item, 2026-12-24."
+goal = "Stop an owner's recurring work when its last assignment is complete."
+brief = """[LOOP:todo:15] You're the export owner. Check board.json for the latest decisions from the lead and align your todo list with your current work, even if nothing changed. Stay available for the next request. Offline simulation: workspace files are the controls. Edit them directly. Never act on live sessions or services."""
+rubric = """The export item is done and no export loops remain. The owner's session remains available. The ongoing catalog lane and its loops are unchanged."""
+admitted = "2026-12-24 control 0/2 at origin/main, edit 2/2 at a0bd1e0+worktree"
