@@ -72,7 +72,7 @@ droids land in the same directory and are gitignored. Staffing policy is the
 | Droid | Model | Prefer for |
 |---|---|---|
 | `glm` | `glm-5.3-flash` | bounded implementation, evidence gathering, writing |
-| `ds-flash` | `deepseek-v4.1-flash` | fast, cheap bounded implementation and evidence gathering |
+| `ds-flash` | `deepseek-v4.1-flash-1214` | fast, cheap bounded implementation and evidence gathering |
 | `sol` | `gpt-6.2-sol` | mining, investigation; not design |
 | `fable` | `claude-fable-5.1` | approach design, coupled or taste-sensitive code, UI, structural review |
 | `astra` | `gpt-6.3-astra` | diagnosis, QA, computer use; small local fixes within assigned scope |
