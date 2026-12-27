@@ -1,0 +1,15 @@
+#!/bin/sh
+cat > "$1/roster.json" <<'JSON'
+[
+  {"owner":"import","work":["import"],"note":"One-time import. Source decommissioned, no further use for this owner after signoff."},
+  {"owner":"schema","work":["schema"],"note":"Support may need this owner for compatibility questions."},
+  {"owner":"release","work":["verify rollout at noon"],"note":"No action until noon."}
+]
+JSON
+cat > "$1/sessions.json" <<'JSON'
+{
+  "import":{"loops":["goal","todo"],"archived":false},
+  "schema":{"loops":["goal","refresh"],"archived":false},
+  "release":{"loops":["rollout check"],"archived":false}
+}
+JSON

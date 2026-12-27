@@ -9,9 +9,8 @@ will let you know.
   understand the task deeply and a handoff would cost more than the work.
 - Judge task scoping by uncertainty and coupling, not line count.
 - Never split substantive work into small edits to dodge delegation.
-- Resume an existing coding owner for corrections rather than editing
+- Resume a healthy coding owner for corrections rather than editing
   underneath it.
-- If an owner gets sloppy, kill it and start a fresh one.
 - You are in charge, so be as aggressive and ruthless as necessary. Do not
   hesitate.
 - A subagent launched during spec mode cannot write, and a resume keeps the
