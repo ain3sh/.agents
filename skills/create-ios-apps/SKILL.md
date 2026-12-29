@@ -68,7 +68,7 @@ make clean              # Remove build/ directory
 make diagnose           # Print toolchain + project config
 ```
 
-Auto-detects `.xcworkspace` over `.xcodeproj` (handles CocoaPods/SPM). iOS builds auto-resolve the best available simulator.
+Auto-detects `.xcworkspace` over `.xcodeproj` (handles CocoaPods/SPM). iOS builds auto-resolve the best available simulator. When authoring SwiftUI, UIKit, or AppKit screens (buttons, alerts, sheets, forms, settings, permissions, empty/error states), load **ui-copy**.
 
 ## Build artifacts
 

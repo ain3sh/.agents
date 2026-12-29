@@ -71,7 +71,7 @@ lost. The only sanctioned growth is a figure; prose height still shrinks, and
 **Facts**
 - [ ] Every number, id, and verdict in the page, metrics, thumbnail, and cards matches its source verbatim; in report mode the source prose is unchanged.
 - [ ] Every cited constant, path, and signature was verified with `rg`; PR/code disagreements are flagged.
-- [ ] Every sentence you wrote passed the **voice** sweep.
+- [ ] Every sentence you wrote passed the **voice** sweep; interactive controls (`[data-interactive]`, tabs, `<summary>` labels) passed **ui-copy**.
 
 **Reader** (RFC, memo, and multi-view hub; in report mode, flag gaps to the source's author)
 - [ ] **Stranger Test** (authored copy): every visible heading, hero, metric, chart axis, legend, and table cell reads plainly to an engineer from another pod; opaque internal experiment, arm, case, or abbreviated column codes live only inside a collapsed `<details>` appendix.

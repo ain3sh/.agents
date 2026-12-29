@@ -50,7 +50,7 @@ For implementation plans, design docs, feature specs, migration guides, and prop
 2. **Summary strip** — 3-5 stat cards showing key numbers at a glance (components, endpoints, tables, etc.)
 3. **Milestones / timeline** — vertical timeline showing phases without time estimates. Phases show sequence and dependencies, not duration.
 4. **Architecture / data flow** — inline SVG diagram. Use for 3+ interacting components. Highlighted boxes for new components, dashed arrows for async paths.
-5. **Mockups** — build UI mockups in HTML/CSS directly, not as descriptions
+5. **Mockups** — build UI mockups in HTML/CSS directly, not as descriptions; load **ui-copy** for control, dialog, form, and error labels inside them
 6. **Key code** — dark-theme code blocks with syntax highlighting. Only architecturally significant interfaces/schemas — not every function.
 7. **Risks & mitigations** — table with severity badges (HIGH/MED/LOW)
 8. **Open questions** — callout cards with decision owner ("Decide with: backend team")
