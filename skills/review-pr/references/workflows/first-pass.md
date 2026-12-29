@@ -99,7 +99,7 @@ Reconcile the §1 claims list inside the verification you are already doing — 
 
 ## 4. Shared review criteria
 
-Runs on `continue` only (§3). Load **voice** here if not already active. It owns the judgment criteria, canonical severity taxonomy, and mandatory unprompted-opinion sweep; do not invent local tiers or soften findings to checklist language.
+Runs on `continue` only (§3). Load **voice** here if not already active. It owns the judgment criteria, canonical severity taxonomy, and mandatory unprompted-opinion sweep; do not invent local tiers or soften findings to checklist language. When the diff adds or changes product UI text (buttons, dialogs, forms, settings, commands, empty states, errors, permissions, feedback), also load **ui-copy** so control labels and stated consequences are verified against the handlers.
 
 Plus the repo's **own documented conventions** — hold the author to the same standard we hold ourselves. Follow **repo-conventions** (discover + diff-scope against the PR's changed files, then read the selected docs) and reconcile the diff against them. **Flag, not fix**: fold each deviation into findings at `warning` (a clear written rule — error handling, file organization, test placement, flags — broken) or `suggestion` (softer guidance). A repo-provided pre-PR checklist is itself review criteria — check the diff against each item.
 

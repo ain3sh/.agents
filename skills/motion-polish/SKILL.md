@@ -36,7 +36,7 @@ Craft pass for UI motion and interaction: decide whether an element should anima
 
 Use when adding, tuning, diagnosing, or reviewing UI motion, transitions, springs, gestures, or interaction craft.
 
-Not this skill: compositional direction (typography, color, layout, visual POV) belongs to **frontend-design**; when a settled motion rule does not fit the case or the complaint is not about motion, use **unassume**; worst-case data/layout stress testing is **`/break-ui`**.
+Not this skill: compositional direction (typography, color, layout, visual POV) belongs to **frontend-design**; when a settled motion rule does not fit the case or the complaint is not about motion, use **unassume**; worst-case data/layout stress testing is **`/break-ui`**; UI wording and control labels belong to **ui-copy**.
 
 ## Rules
 

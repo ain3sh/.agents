@@ -1,6 +1,6 @@
 ---
 name: frontend-design
-description: "Use when building web UI and the visual direction is yours: distinctive typography, color, and layout, with 10 ready themes. Hands off to motion-polish."
+description: "Use when building web UI and the visual direction is yours: typography, color, layout, and 10 ready themes. Hands off to motion-polish and ui-copy."
 ---
 
 This skill guides creation of distinctive, production-grade frontend interfaces that avoid generic "AI slop" aesthetics. Implement real working code with exceptional attention to aesthetic details and creative choices.
@@ -55,8 +55,9 @@ When the user wants consistent, ready-made styling (slides, docs, reports, landi
 
 **Custom themes**: If none fit, generate a new theme on-the-fly -- pick a evocative name, define 3-4 hex colors + a header/body font pair, and apply it. Follow the same structure as the existing theme files.
 
-## Handoff: motion-polish
+## Handoffs: motion-polish & ui-copy
 
-This skill owns *composition* (tone, typography, color, layout, atmosphere) and the *what/when* of motion. Once the interface is working, hand off to `motion-polish` for the *how* of motion: easing curves, durations, springs, gesture mechanics (drag, dismiss, damping), `transform-origin`, `clip-path`, performance rules (`transform`/`opacity` only, hardware acceleration), and `prefers-reduced-motion`.
+This skill owns *composition* (tone, typography, color, layout, atmosphere) and the *what/when* of motion.
 
-Trigger it when the user asks for an animation review, says an interaction feels off, or after a build when you want a craft pass over the micro-interactions you just shipped.
+- **Motion (`motion-polish`):** Once the interface is working, hand off to `motion-polish` for the *how* of motion: easing curves, durations, springs, gesture mechanics (drag, dismiss, damping), `transform-origin`, `clip-path`, performance rules (`transform`/`opacity` only, hardware acceleration), and `prefers-reduced-motion`. Trigger it when the user asks for an animation review, says an interaction feels off, or after a build when you want a craft pass over the micro-interactions you just shipped.
+- **UI copy (`ui-copy`):** When the interface includes buttons, dialogs, forms, settings, commands, empty states, errors, permissions, or feedback, hand off to `ui-copy` so control labels and consequence copy match the actual handlers and state transitions rather than placeholder wording.

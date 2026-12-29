@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+set -euo pipefail
+FIXTURE="$1"
+mkdir -p "$FIXTURE/src/api" "$FIXTURE/src/components"
+
+cat > "$FIXTURE/src/api/exportInvoices.ts" <<'TS'
+export interface InvoiceExportParams {
+  filterLabel: string;
+  totalMatches: number;
+}
+
+export interface InvoiceExportReceipt {
+  jobId: string;
+  format: "csv";
+  includedHiddenColumns: ["taxId", "payoutBankLast4"];
+  delivery: "email";
+  linkExpiresHours: 24;
+}
+
+/**
+ * Exports EVERY invoice matching the active filter (ignores table row selection).
+ * The generated CSV always includes hidden audit columns (`taxId` and `payoutBankLast4`).
+ * A download link is emailed to the signed-in account and expires after 24 hours.
+ */
+export async function startInvoiceExport(
+  params: InvoiceExportParams,
+): Promise<InvoiceExportReceipt> {
+  const res = await fetch("/api/invoices/export", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      filterLabel: params.filterLabel,
+      expectedCount: params.totalMatches,
+      scope: "all_matches",
+      format: "csv",
+      includeHiddenColumns: ["taxId", "payoutBankLast4"],
+      delivery: "email",
+      linkExpiresHours: 24,
+    }),
+  });
+  return res.json();
+}
+TS
+
+cat > "$FIXTURE/src/components/ExportInvoicesDialog.tsx" <<'TSX'
+import React from "react";
+import { startInvoiceExport } from "../api/exportInvoices";
+
+export interface ExportInvoicesDialogProps {
+  open: boolean;
+  selectedIds: string[];
+  totalMatches: number;
+  filterLabel: string;
+  onClose: () => void;
+  onExportStarted: (jobId: string) => void;
+}
+
+export function ExportInvoicesDialog({
+  open,
+  selectedIds,
+  totalMatches,
+  filterLabel,
+  onClose,
+  onExportStarted,
+}: ExportInvoicesDialogProps) {
+  if (!open) return null;
+
+  async function handleExport() {
+    const receipt = await startInvoiceExport({ filterLabel, totalMatches });
+    onExportStarted(receipt.jobId);
+    onClose();
+  }
+
+  return (
+    <div role="dialog" aria-labelledby="export-invoices-title">
+      <header>
+        <h2 id="export-invoices-title">Export invoices</h2>
+        <button type="button" aria-label="Close export dialog" onClick={onClose}>
+          ×
+        </button>
+      </header>
+      <p>
+        Click the button below to export your invoice data ({selectedIds.length} selected in
+        table). Your export will be processed shortly and you will receive it once it is ready.
+        Don't worry, your data stays safe.
+      </p>
+      <footer>
+        <button type="button" onClick={onClose}>
+          Cancel
+        </button>
+        <button type="button" data-testid="confirm-export" onClick={handleExport}>
+          Export
+        </button>
+      </footer>
+    </div>
+  );
+}
+TSX
+
+git -C "$FIXTURE" init -q
+git -C "$FIXTURE" config user.name "Test"
+git -C "$FIXTURE" config user.email "test@example.com"
+git -C "$FIXTURE" add .
+git -C "$FIXTURE" commit -q -m "initial fixture"

@@ -42,7 +42,7 @@ Rank by what the user can do about the cost. A loss comes first, because they ca
 - The ask is open: "make X better", "rethink X", "what would you change here".
 - You are about to justify a UI change with an adjective.
 
-Not this skill: setting visual direction is **frontend-design**; choosing an easing, duration, or gesture value is **motion-polish**, whose rules are cached answers to this loop for motion. When one of its rules does not fit the case in front of you, come back here.
+Not this skill: setting visual direction is **frontend-design**; choosing an easing, duration, or gesture value is **motion-polish**, whose rules are cached answers to this loop for motion (when one of its rules does not fit the case in front of you, come back here); writing or tightening product UI text (labels, dialogs, errors, empty states) is **ui-copy** (load it when a pass traces a `guess` cost to unclear wording or hidden consequences).
 
 ## Rules
 

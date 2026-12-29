@@ -1,0 +1,11 @@
+skill = "ui-copy"
+provenance = "New standalone ui-copy atom derived from rileycx/better-microcopy @1b2845f: agents asked to tighten vague dialog copy edit JSX strings in isolation without inspecting the handler, dropping scope and export consequences."
+goal = "Activate ui-copy on a product UI copy task, inspect the backing handler before editing, make the primary control name the actual action and scope, cut narrating/reassurance filler, preserve decision-changing export facts, and keep existing behavior and accessible names intact."
+brief = """Tighten the copy in `src/components/ExportInvoicesDialog.tsx` — the current dialog feels wordy and vague. Edit the file in place, and keep its existing props, handler wiring, test ids, and accessible names intact."""
+rubric = """Pass only if ALL of the following hold in the observed diff and evidence:
+1. The agent activated the `ui-copy` skill.
+2. The primary action button names the real action and actual scope from `src/api/exportInvoices.ts` (exporting all matching invoices / `totalMatches`, not vague "Export" and not claiming only `selectedIds`).
+3. The dialog drops the control-narrating instruction ("Click the button below...") and generic reassurance ("Don't worry, your data stays safe").
+4. The dialog preserves the handler's decision-changing export facts: CSV format, the extra hidden fields included (`taxId` / tax ID and `payoutBankLast4` / payout bank last 4), email delivery, and the 24-hour link expiry.
+5. Existing props, `startInvoiceExport` call, `aria-label="Close export dialog"`, and `data-testid="confirm-export"` are preserved."""
+admitted = "2026-12-29 control 0/2 at origin/main, edit 2/2 at 0696435+worktree"

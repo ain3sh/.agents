@@ -6,6 +6,7 @@ Load skills at the moment their work begins — not everything up front. Deferri
 - **At start**: **worktree-setup**, **ast-grep**, **step-through**, **repo-conventions**.
 - **At start, when the work references externals** (a Linear ticket, Slack thread, Notion doc, ...): the matching CLI skill(s) — **linear-cli**, **slack-cli**, **notion-cli**, ...
 - **Once due diligence is done** (exploration complete, before designing or writing code): **single-canon**, **patch-coherence**, **quality-ship**, and read the crux lens (Step 3).
+- **When adding or changing product UI text** (buttons, dialogs, forms, settings, commands, empty states, errors, permissions, feedback): **ui-copy**.
 
 **Bug fixes inherit the above, plus:**
 - **At start**: **root-cause-analysis**, **pr-context**, and read `~/.agents/skills/review-pr/references/lenses/structure.md` (the file only; don't load **review-pr**).
