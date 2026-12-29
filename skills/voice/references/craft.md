@@ -131,4 +131,5 @@ list what it stumbles on.
 Voice owns craft and judgment. Verification and reproduction belong to
 `review-pr` and the relevant investigation workflow; posting mechanics
 (suggestion blocks, verdicts) to `post-review` or the app's workflow; PR-body
-structure to `pr-description`. Do not use good phrasing as proof of a claim.
+structure to `pr-description`; product UI text to `ui-copy`. Do not use good
+phrasing as proof of a claim.

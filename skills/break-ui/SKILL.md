@@ -33,7 +33,7 @@ Undo kind demo data by feeding realistic, schema-backed worst-case values throug
 
 Run before shipping a UI component or screen, or when asked to stress-test edge cases against real-world data.
 
-Not this skill: visual direction is **frontend-design**, motion craft is **motion-polish**, interaction cost/feel is **unassume**.
+Not this skill: visual direction is **frontend-design**, motion craft is **motion-polish**, interaction cost/feel is **unassume**, UI wording and control labels are **ui-copy**.
 
 ## Rules
 

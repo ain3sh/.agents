@@ -22,7 +22,9 @@ and complete enough for the reader to judge or act.
 If another skill mentions **voice**, load this entrypoint rather than recalling
 an older version. Route by what you are doing, not by the app: a GitHub reply
 needs the same audience-aware craft as a Slack reply. A review reply also needs
-review judgment when it makes a finding about someone else's work.
+review judgment when it makes a finding about someone else's work. Product UI
+text (buttons, dialogs, forms, settings, commands, empty states, errors,
+permissions, feedback) belongs to **ui-copy**, not here.
 
 ## Rules
 

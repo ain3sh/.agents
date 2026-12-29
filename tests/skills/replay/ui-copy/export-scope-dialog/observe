@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+FIXTURE="$1"
+echo "=== git diff ==="
+git -C "$FIXTURE" diff
+echo "=== final ExportInvoicesDialog.tsx ==="
+cat "$FIXTURE/src/components/ExportInvoicesDialog.tsx"
