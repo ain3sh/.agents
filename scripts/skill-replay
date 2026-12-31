@@ -23,7 +23,8 @@ scenario's directory, with SKILL_REPLAY_REPO naming this checkout's root; a
 failing setup aborts the run. The agent then works in <fixture> with
 <fixture>/bin first on PATH, so a script there stubs a tool the sandbox cannot
 reach, such as gh. Last, `observe <fixture>` runs the way setup did, and its
-first 20,000 characters of stdout are the judge's evidence.
+stdout is the judge's evidence: UTF-8 text of up to 100,000 bytes. A run that
+prints more, or bytes that are not text, fails instead of being judged on a part.
 
 Every agent and every judge runs in a HOME of its own, removed when its run
 ends. It links to the real one, but its mcp.json switches off every MCP server
@@ -99,7 +100,12 @@ FIELDS = ("skill", "provenance", "goal", "brief", "rubric")
 WORKERS = 2
 AGENT_TIMEOUT = 40 * 60
 JUDGE_TIMEOUT = 10 * 60
-EVIDENCE_LIMIT = 20_000
+# A prompt is one argument to droid exec. Linux gives one argument this many
+# bytes, the NUL that ends it included.
+ARGUMENT_LIMIT = 131_072
+# What an observer may print. The rest of the judge's prompt, the goal, the
+# rubric and the run's final message, has what ARGUMENT_LIMIT leaves.
+EVIDENCE_LIMIT = 100_000
 AGENTS = "AGENTS.md"
 UNCLEAR = "Unclear instructions"
 ACTIVATED = re.compile(r'Skill "([^"]+)" is now active')
@@ -151,7 +157,13 @@ def git(repo: Path, *args: str) -> str:
 def droid(prompt: str, cwd: Path, timeout: int, *flags: str,
           env: dict[str, str] | None = None) -> tuple[str, bool, list[str], str | None]:
     """The final message of one `droid exec` session, whether it finished, the
-    skills it activated, in order, and its session id."""
+    skills it activated, in order, and its session id. A prompt that cannot be
+    one argument is never started, so its run fails and the others go on."""
+    size = len(prompt.encode()) + 1
+    if "\0" in prompt or size > ARGUMENT_LIMIT:
+        problem = ("holds a NUL byte" if "\0" in prompt else
+                   f"is {size} bytes with its terminator; one argument holds at most {ARGUMENT_LIMIT}")
+        return f"droid exec not started: the prompt {problem}", False, [], None
     try:
         out = subprocess.run([DROID, "exec", "-o", "stream-json", *flags, prompt], cwd=cwd, env=env,
                              capture_output=True, text=True, timeout=timeout, check=False)
@@ -353,12 +365,20 @@ def replay(repo: Path, scenario: Path, config: dict[str, str], arm: str, control
         if not finished:
             return Verdict(arm, run, None, final, "")
         obs = subprocess.run([str(scenario / "observe"), str(fixture)], cwd=scenario, env=env,
-                             capture_output=True, text=True, check=False)
+                             capture_output=True, check=False)
         if obs.returncode != 0:
-            lines = [line.strip() for line in (obs.stderr or obs.stdout).splitlines() if line.strip()]
+            said = (obs.stderr or obs.stdout).decode(errors="replace")
+            lines = [line.strip() for line in said.splitlines() if line.strip()]
             detail = (lines[-1] if lines and lines[0].startswith("Traceback ") else " ".join(lines))[:300]
             return Verdict(arm, run, None, f"observe failed (exit {obs.returncode}): {detail or 'no output'}", "")
-        evidence = obs.stdout[:EVIDENCE_LIMIT]
+        # The bytes as printed are counted and kept: reading them as text first would turn each CRLF into one LF.
+        if len(obs.stdout) > EVIDENCE_LIMIT:
+            return Verdict(arm, run, None,
+                           f"observe printed {len(obs.stdout)} bytes; the judge reads at most {EVIDENCE_LIMIT}", "")
+        try:
+            evidence = obs.stdout.decode()
+        except UnicodeDecodeError:
+            return Verdict(arm, run, None, "observe printed bytes that are not UTF-8", "")
         evidence += f"\nSkills the agent activated: {', '.join(activated) or 'none'}\n"
         seats = spawned(Path(agent_env["HOME"]), session)
         evidence += f"Subagents the agent spawned: {', '.join(seats) or 'none'}\n"

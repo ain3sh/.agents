@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Prints what setup gave the agent and every file the agent changed or added."""
+
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+
+def stop(error: OSError):
+    raise error
+
+
+def files(root: Path) -> dict[str, Path]:
+    """Files and links under root by relative path. Hidden names are the agent's bookkeeping, not
+    its work. A directory that cannot be listed or an entry that cannot be examined stops the
+    observer, so a judge never grades a tree with a part missing. Links are listed, never followed."""
+    found = []
+    for folder, dirs, names in os.walk(root, onerror=stop, followlinks=False):
+        dirs[:] = [name for name in dirs if not name.startswith(".")]
+        for path in (Path(folder, name) for name in dirs + names if not name.startswith(".")):
+            mode = path.lstat().st_mode
+            if stat.S_ISLNK(mode) or stat.S_ISREG(mode):
+                found.append(path)
+    return {str(path.relative_to(root)): path for path in sorted(found)}
+
+
+def shown(path: Path) -> str:
+    if path.is_symlink():
+        return "(a link, not followed)"
+    data = path.read_bytes()
+    if b"\0" not in data:
+        try:
+            return data.decode()
+        except UnicodeDecodeError:
+            pass
+    return f"(not text, {len(data)} bytes)"
+
+
+fixture = Path(sys.argv[1])
+with tempfile.TemporaryDirectory() as blank:
+    subprocess.run([Path(__file__).parent / "setup", blank], check=True)
+    given = {name: path.read_bytes() for name, path in files(Path(blank)).items()}
+left = {name: path for name, path in files(fixture).items()
+        if path.is_symlink() or given.get(name) != path.read_bytes()}
+for name, data in given.items():
+    print(f"== given to the agent: {name}\n{data.decode()}")
+for name, path in left.items():
+    print(f"== left by the agent: {name}\n{shown(path)}")

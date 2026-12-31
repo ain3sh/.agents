@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+cat > "$1/note.md" <<'NOTE'
+Fit an arbitrary line to planar data, minimizing the sum of squared perpendicular distances. Why must a best line go through the centroid? In PCA the direction is a unit eigenvector of the centered scatter matrix with the largest eigenvalue. Why? Use (2,1), (4,3), (6,5), (8,3) if useful.
+NOTE
