@@ -25,13 +25,17 @@ failing setup aborts the run. The agent then works in <fixture> with
 reach, such as gh. Last, `observe <fixture>` runs the way setup did, and its
 first 20,000 characters of stdout are the judge's evidence.
 
+Every agent and every judge runs in a HOME of its own. It links to the real
+one but leaves out the machine's MCP servers, so no replay can reach a live
+service through them.
+
 Each run gives the agent one revision of the skill, the same way on both arms,
 and runs `droid exec --auto high` on the brief from the fixture. A brief that
 names {guide} tests the body: the revision is copied to <fixture>/guide/, {guide}
 becomes <fixture>/guide/SKILL.md, and the installed skill is hidden. A brief without {guide} tests the trigger: the
-run gets a HOME holding the arm's revision of the skill at
+run's HOME holds the arm's revision of the skill at
 ~/.agents/skills/<skill> (absent when the arm has none) and of AGENTS.md, whose
-table binds skills to moments, with every other entry linked to the real one.
+table binds skills to moments.
 The agent meets the skill only in its skill list and AGENTS.md, and decides
 from those whether to load it. The evidence of every run ends with the skills
 the agent activated and the subagents it spawned, so a rubric can grade a load
@@ -240,28 +244,31 @@ def revision(repo: Path, control: str | None, path: str) -> str | None:
     return shown.stdout if control != "none" and shown.returncode == 0 else None
 
 
-def arm_home(repo: Path, skill: str, control: str | None, home: Path) -> Path:
-    """A HOME holding the arm's revision of AGENTS.md, which binds skills to
+def arm_home(repo: Path, skill: str | None, control: str | None, home: Path) -> dict[str, str]:
+    """The environment that gives one replay process a HOME of its own. With a
+    skill, it holds the arm's revision of AGENTS.md, which binds skills to
     moments, and of the graded skill at ~/.agents/skills/<skill>, so a new skill
     and the row that binds it are replayed together. What `none` or a revision
     lacks is absent, except that a skill's run then keeps the installed
-    AGENTS.md. Every other entry links to the real HOME, except the agents
-    checkout's .git and the SessionStart checkout updater, which would otherwise
-    reach through the links and move the real checkout."""
+    AGENTS.md. With no skill, for a judge or a run whose brief names {guide},
+    it keeps the installed AGENTS.md and skills. Every other entry links to the
+    real HOME, except three that would reach through the links: the machine's
+    MCP servers, which are live services, and the agents checkout's .git and
+    the SessionStart checkout updater, which would move the real checkout."""
     real = Path.home()
     for source, dest, skip in ((real, home, {".agents", ".factory"}),
                                (real / ".agents", home / ".agents", {AGENTS, "skills", ".git"}),
                                (real / ".agents" / "skills", home / ".agents" / "skills", {skill}),
-                               (real / ".factory", home / ".factory", {"hooks.json"})):
+                               (real / ".factory", home / ".factory", {"hooks.json", "mcp.json"})):
         dest.mkdir(parents=True)
         for entry in source.iterdir():
             if entry.name not in skip:
                 (dest / entry.name).symlink_to(entry)
-    agents = revision(repo, control, str(skill_base(repo, skill) / AGENTS))
+    agents = revision(repo, control, str(skill_base(repo, skill) / AGENTS)) if skill else None
     if agents is None:
         agents = "" if skill == AGENTS else (real / ".agents" / AGENTS).read_text()
     (home / ".agents" / AGENTS).write_text(agents)
-    if skill != AGENTS:
+    if skill and skill != AGENTS:
         place_skill(repo, skill, control, home / ".agents" / "skills" / skill)
     hooks = json.loads((real / ".factory" / "hooks.json").read_text())
     for groups in hooks.values():
@@ -271,7 +278,8 @@ def arm_home(repo: Path, skill: str, control: str | None, home: Path) -> Path:
             group["hooks"] = [hook for hook in group.get("hooks", [])
                               if "update-checkouts.sh" not in hook.get("command", "")]
     (home / ".factory" / "hooks.json").write_text(json.dumps(hooks))
-    return home
+    # Nested Droid inherits its parent's Factory home, which otherwise shadows both arms.
+    return {"HOME": str(home), "FACTORY_HOME_OVERRIDE": str(home)}
 
 
 def replay(repo: Path, scenario: Path, config: dict[str, str], arm: str, control: str | None,
@@ -283,23 +291,20 @@ def replay(repo: Path, scenario: Path, config: dict[str, str], arm: str, control
     env = {**os.environ, "SKILL_REPLAY_REPO": str(repo)}
     subprocess.run([str(scenario / "setup"), str(fixture)], cwd=scenario, env=env, check=True,
                    capture_output=True)
-    agent_env = {**env, "PATH": f"{fixture / 'bin'}:{env['PATH']}"}
+    explicit = "{guide}" in config["brief"]
+    agent_env = {**env, "PATH": f"{fixture / 'bin'}:{env['PATH']}",
+                 **arm_home(repo, None if explicit else skill, control, work / "home")}
+    judge_env = {**os.environ, **arm_home(repo, None, None, work / "judge")}
     hidden: list[str] = []
-    if "{guide}" in config["brief"]:
+    if explicit:
         guide = fixture / "guide"
         if not place_skill(repo, skill, control, guide):
             guide.mkdir()
         (guide / "SKILL.md").touch()
         hidden = [skill]
-    else:
-        # Outside the fixture, so the agent meets the skill only through the
-        # session's skill list, never by exploring its working directory.
-        agent_env["HOME"] = str(arm_home(repo, skill, control, work / "home"))
-        # Nested Droid inherits its parent's Factory home, which otherwise shadows both arms.
-        agent_env["FACTORY_HOME_OVERRIDE"] = agent_env["HOME"]
+    elif skill != AGENTS and not (work / "home/.agents/skills" / skill).exists():
         # An installed skill can still be discovered through a linked user directory.
-        if skill != AGENTS and not (work / "home/.agents/skills" / skill).exists():
-            hidden = [skill]
+        hidden = [skill]
     settings = work / "settings.json"
     settings.write_text(json.dumps({"disabledSkills": hidden}))
     brief = config["brief"].replace("{guide}", str(fixture / "guide" / "SKILL.md")) + FOOTER
@@ -317,12 +322,12 @@ def replay(repo: Path, scenario: Path, config: dict[str, str], arm: str, control
         return Verdict(arm, run, None, f"observe failed (exit {obs.returncode}): {detail or 'no output'}", "")
     evidence = obs.stdout[:EVIDENCE_LIMIT]
     evidence += f"\nSkills the agent activated: {', '.join(activated) or 'none'}\n"
-    seats = spawned(Path(agent_env.get("HOME", Path.home())), session)
+    seats = spawned(Path(agent_env["HOME"]), session)
     evidence += f"Subagents the agent spawned: {', '.join(seats) or 'none'}\n"
     # The unclear lines quote the guide, which would tell the judge the arm.
     report, _, unclear = final.partition(UNCLEAR)
     answer, *_ = droid(JUDGE.format(goal=config["goal"], rubric=config["rubric"], evidence=evidence,
-                                    final=report[-4000:]), work, JUDGE_TIMEOUT)
+                                    final=report[-4000:]), work, JUDGE_TIMEOUT, env=judge_env)
     match = re.search(r"\{.*\}", answer, re.DOTALL)
     try:
         graded = json.loads(match[0]) if match else {}
