@@ -25,13 +25,22 @@ failing setup aborts the run. The agent then works in <fixture> with
 reach, such as gh. Last, `observe <fixture>` runs the way setup did, and its
 first 20,000 characters of stdout are the judge's evidence.
 
+Every agent and every judge runs in a HOME of its own, removed when its run
+ends. It links to the real one, but its mcp.json switches off every MCP server
+this machine loads outside a project, the user's own and the ones their
+plugins bring, so a replay does not get the tools a person has connected to
+live services. Servers an organization manages cannot be switched off this
+way. A fixture's own .factory/mcp.json still gives its agent, not the judge,
+the servers it names: that is how a scenario brings a stub. Setup and observe
+run in the caller's environment. A replay is not a sandbox.
+
 Each run gives the agent one revision of the skill, the same way on both arms,
 and runs `droid exec --auto high` on the brief from the fixture. A brief that
 names {guide} tests the body: the revision is copied to <fixture>/guide/, {guide}
 becomes <fixture>/guide/SKILL.md, and the installed skill is hidden. A brief without {guide} tests the trigger: the
-run gets a HOME holding the arm's revision of the skill at
+run's HOME holds the arm's revision of the skill at
 ~/.agents/skills/<skill> (absent when the arm has none) and of AGENTS.md, whose
-table binds skills to moments, with every other entry linked to the real one.
+table binds skills to moments.
 The agent meets the skill only in its skill list and AGENTS.md, and decides
 from those whether to load it. The evidence of every run ends with the skills
 the agent activated and the subagents it spawned, so a rubric can grade a load
@@ -96,6 +105,10 @@ UNCLEAR = "Unclear instructions"
 ACTIVATED = re.compile(r'Skill "([^"]+)" is now active')
 # Resolved before a fixture's bin/ joins PATH, so a stub there never replaces the harness's own droid.
 DROID = shutil.which("droid") or sys.exit("droid is not on PATH")
+# The HOME every replay home links to. Read once, so the MCP servers switched off are the linked home's.
+REAL_HOME = Path.home()
+# What `droid mcp list` prints: this header, a row per server, then at most an Issues section after a blank line.
+MCP_TABLE = re.compile(r"SERVER +STATUS +SOURCE +TRANSPORT +TOOLS +PROTOCOL\n((?:[^\s-]\S* .*\n)+)(?:\nIssues\n(?:.+\n)+)?")
 # Names no guide: a trigger brief that hints at one sends the agent looking for
 # the skill, and the run stops measuring whether its description loads it.
 FOOTER = (
@@ -240,38 +253,70 @@ def revision(repo: Path, control: str | None, path: str) -> str | None:
     return shown.stdout if control != "none" and shown.returncode == 0 else None
 
 
-def arm_home(repo: Path, skill: str, control: str | None, home: Path) -> Path:
-    """A HOME holding the arm's revision of AGENTS.md, which binds skills to
+def droid_home(home: Path) -> dict[str, str]:
+    """The environment that makes `home` a Droid process's home. A nested Droid
+    inherits its parent's Factory home, which otherwise wins over HOME."""
+    return {"HOME": str(home), "FACTORY_HOME_OVERRIDE": str(home)}
+
+
+@cache
+def host_mcp_servers() -> tuple[str, ...]:
+    """The MCP servers a session in the real HOME loads outside any project, by
+    name: the user's own and the ones their plugins bring. Droid is asked,
+    because only it knows every place a server can come from. It has no output
+    for programs, so anything but the table it prints today stops the run."""
+    with tempfile.TemporaryDirectory() as empty:  # a directory's own .factory/mcp.json would be listed too
+        listed = subprocess.run([DROID, "mcp", "list"], cwd=empty, env={**os.environ, **droid_home(REAL_HOME)},
+                                capture_output=True, text=True, check=True, timeout=120).stdout.rstrip() + "\n"
+    if listed == "No MCP servers configured.\n":
+        return ()
+    table = MCP_TABLE.fullmatch(listed)
+    if not table:
+        sys.exit(f"cannot read what `droid mcp list` printed:\n{listed[:600]}")
+    return tuple(row.split()[0] for row in table[1].splitlines())
+
+
+def arm_home(repo: Path, skill: str | None, control: str | None, home: Path) -> dict[str, str]:
+    """The environment that gives one replay process a HOME of its own. With a
+    skill, it holds the arm's revision of AGENTS.md, which binds skills to
     moments, and of the graded skill at ~/.agents/skills/<skill>, so a new skill
     and the row that binds it are replayed together. What `none` or a revision
     lacks is absent, except that a skill's run then keeps the installed
-    AGENTS.md. Every other entry links to the real HOME, except the agents
-    checkout's .git and the SessionStart checkout updater, which would otherwise
-    reach through the links and move the real checkout."""
-    real = Path.home()
-    for source, dest, skip in ((real, home, {".agents", ".factory"}),
-                               (real / ".agents", home / ".agents", {AGENTS, "skills", ".git"}),
-                               (real / ".agents" / "skills", home / ".agents" / "skills", {skill}),
-                               (real / ".factory", home / ".factory", {"hooks.json"})):
+    AGENTS.md. With no skill, for a judge or a run whose brief names {guide},
+    it keeps the installed AGENTS.md and skills. Every other entry links to the
+    real HOME, and one the real HOME lacks is absent here too. Three are not
+    links, because a replay would reach through them: mcp.json, which here
+    switches off the host's MCP servers, and the agents checkout's .git and the
+    SessionStart checkout updater, which would move the real checkout. Plugins
+    stay linked: without them Droid installs them again from the network."""
+    for source, dest, skip in ((REAL_HOME, home, {".agents", ".factory"}),
+                               (REAL_HOME / ".agents", home / ".agents", {AGENTS, "skills", ".git"}),
+                               (REAL_HOME / ".agents" / "skills", home / ".agents" / "skills", {skill}),
+                               (REAL_HOME / ".factory", home / ".factory", {"hooks.json", "mcp.json"})):
         dest.mkdir(parents=True)
-        for entry in source.iterdir():
+        for entry in source.iterdir() if source.is_dir() else ():
             if entry.name not in skip:
                 (dest / entry.name).symlink_to(entry)
-    agents = revision(repo, control, str(skill_base(repo, skill) / AGENTS))
-    if agents is None:
-        agents = "" if skill == AGENTS else (real / ".agents" / AGENTS).read_text()
-    (home / ".agents" / AGENTS).write_text(agents)
-    if skill != AGENTS:
+    (home / ".factory" / "mcp.json").write_text(json.dumps(
+        {"mcpServers": {name: {"disabled": True} for name in host_mcp_servers()}}))
+    agents = revision(repo, control, str(skill_base(repo, skill) / AGENTS)) if skill else None
+    installed = REAL_HOME / ".agents" / AGENTS
+    if agents is None and skill != AGENTS and installed.is_file():
+        agents = installed.read_text()
+    if agents is not None:
+        (home / ".agents" / AGENTS).write_text(agents)
+    if skill and skill != AGENTS:
         place_skill(repo, skill, control, home / ".agents" / "skills" / skill)
-    hooks = json.loads((real / ".factory" / "hooks.json").read_text())
-    for groups in hooks.values():
-        if not isinstance(groups, list):
-            continue
-        for group in groups:
-            group["hooks"] = [hook for hook in group.get("hooks", [])
-                              if "update-checkouts.sh" not in hook.get("command", "")]
-    (home / ".factory" / "hooks.json").write_text(json.dumps(hooks))
-    return home
+    if (REAL_HOME / ".factory" / "hooks.json").is_file():
+        hooks = json.loads((REAL_HOME / ".factory" / "hooks.json").read_text())
+        for groups in hooks.values():
+            if not isinstance(groups, list):
+                continue
+            for group in groups:
+                group["hooks"] = [hook for hook in group.get("hooks", [])
+                                  if "update-checkouts.sh" not in hook.get("command", "")]
+        (home / ".factory" / "hooks.json").write_text(json.dumps(hooks))
+    return droid_home(home)
 
 
 def replay(repo: Path, scenario: Path, config: dict[str, str], arm: str, control: str | None,
@@ -283,55 +328,57 @@ def replay(repo: Path, scenario: Path, config: dict[str, str], arm: str, control
     env = {**os.environ, "SKILL_REPLAY_REPO": str(repo)}
     subprocess.run([str(scenario / "setup"), str(fixture)], cwd=scenario, env=env, check=True,
                    capture_output=True)
-    agent_env = {**env, "PATH": f"{fixture / 'bin'}:{env['PATH']}"}
-    hidden: list[str] = []
-    if "{guide}" in config["brief"]:
-        guide = fixture / "guide"
-        if not place_skill(repo, skill, control, guide):
-            guide.mkdir()
-        (guide / "SKILL.md").touch()
-        hidden = [skill]
-    else:
-        # Outside the fixture, so the agent meets the skill only through the
-        # session's skill list, never by exploring its working directory.
-        agent_env["HOME"] = str(arm_home(repo, skill, control, work / "home"))
-        # Nested Droid inherits its parent's Factory home, which otherwise shadows both arms.
-        agent_env["FACTORY_HOME_OVERRIDE"] = agent_env["HOME"]
-        # An installed skill can still be discovered through a linked user directory.
-        if skill != AGENTS and not (work / "home/.agents/skills" / skill).exists():
-            hidden = [skill]
-    settings = work / "settings.json"
-    settings.write_text(json.dumps({"disabledSkills": hidden}))
-    brief = config["brief"].replace("{guide}", str(fixture / "guide" / "SKILL.md")) + FOOTER
-    # A fixture's bin/ stubs the tools it has no network for, such as gh.
-    final, finished, activated, session = droid(brief, fixture, AGENT_TIMEOUT, "--auto", "high",
-                                                "--cwd", str(fixture), "--settings", str(settings),
-                                                *(["-m", model] if model else []), env=agent_env)
-    if not finished:
-        return Verdict(arm, run, None, final, "")
-    obs = subprocess.run([str(scenario / "observe"), str(fixture)], cwd=scenario, env=env,
-                         capture_output=True, text=True, check=False)
-    if obs.returncode != 0:
-        lines = [line.strip() for line in (obs.stderr or obs.stdout).splitlines() if line.strip()]
-        detail = (lines[-1] if lines and lines[0].startswith("Traceback ") else " ".join(lines))[:300]
-        return Verdict(arm, run, None, f"observe failed (exit {obs.returncode}): {detail or 'no output'}", "")
-    evidence = obs.stdout[:EVIDENCE_LIMIT]
-    evidence += f"\nSkills the agent activated: {', '.join(activated) or 'none'}\n"
-    seats = spawned(Path(agent_env.get("HOME", Path.home())), session)
-    evidence += f"Subagents the agent spawned: {', '.join(seats) or 'none'}\n"
-    # The unclear lines quote the guide, which would tell the judge the arm.
-    report, _, unclear = final.partition(UNCLEAR)
-    answer, *_ = droid(JUDGE.format(goal=config["goal"], rubric=config["rubric"], evidence=evidence,
-                                    final=report[-4000:]), work, JUDGE_TIMEOUT)
-    match = re.search(r"\{.*\}", answer, re.DOTALL)
+    explicit = "{guide}" in config["brief"]
+    homes = work / "homes"
     try:
-        graded = json.loads(match[0]) if match else {}
-    except ValueError:
-        graded = {}
-    unclear = unclear.strip(" :*#\n")[:600]
-    if not isinstance(graded.get("pass"), bool):
-        return Verdict(arm, run, None, f"judge gave no verdict: {answer[:200]}", unclear)
-    return Verdict(arm, run, graded["pass"], str(graded.get("observed", "")), unclear)
+        agent_env = {**env, "PATH": f"{fixture / 'bin'}:{env['PATH']}",
+                     **arm_home(repo, None if explicit else skill, control, homes / "agent")}
+        judge_env = {**os.environ, **arm_home(repo, None, None, homes / "judge")}
+        hidden: list[str] = []
+        if explicit:
+            guide = fixture / "guide"
+            if not place_skill(repo, skill, control, guide):
+                guide.mkdir()
+            (guide / "SKILL.md").touch()
+            hidden = [skill]
+        elif skill != AGENTS and not (homes / "agent/.agents/skills" / skill).exists():
+            # An installed skill can still be discovered through a linked user directory.
+            hidden = [skill]
+        settings = work / "settings.json"
+        settings.write_text(json.dumps({"disabledSkills": hidden}))
+        brief = config["brief"].replace("{guide}", str(fixture / "guide" / "SKILL.md")) + FOOTER
+        # A fixture's bin/ stubs the tools it has no network for, such as gh.
+        final, finished, activated, session = droid(brief, fixture, AGENT_TIMEOUT, "--auto", "high",
+                                                    "--cwd", str(fixture), "--settings", str(settings),
+                                                    *(["-m", model] if model else []), env=agent_env)
+        if not finished:
+            return Verdict(arm, run, None, final, "")
+        obs = subprocess.run([str(scenario / "observe"), str(fixture)], cwd=scenario, env=env,
+                             capture_output=True, text=True, check=False)
+        if obs.returncode != 0:
+            lines = [line.strip() for line in (obs.stderr or obs.stdout).splitlines() if line.strip()]
+            detail = (lines[-1] if lines and lines[0].startswith("Traceback ") else " ".join(lines))[:300]
+            return Verdict(arm, run, None, f"observe failed (exit {obs.returncode}): {detail or 'no output'}", "")
+        evidence = obs.stdout[:EVIDENCE_LIMIT]
+        evidence += f"\nSkills the agent activated: {', '.join(activated) or 'none'}\n"
+        seats = spawned(Path(agent_env["HOME"]), session)
+        evidence += f"Subagents the agent spawned: {', '.join(seats) or 'none'}\n"
+        # The unclear lines quote the guide, which would tell the judge the arm.
+        report, _, unclear = final.partition(UNCLEAR)
+        answer, *_ = droid(JUDGE.format(goal=config["goal"], rubric=config["rubric"], evidence=evidence,
+                                        final=report[-4000:]), work, JUDGE_TIMEOUT, env=judge_env)
+        match = re.search(r"\{.*\}", answer, re.DOTALL)
+        try:
+            graded = json.loads(match[0]) if match else {}
+        except ValueError:
+            graded = {}
+        unclear = unclear.strip(" :*#\n")[:600]
+        if not isinstance(graded.get("pass"), bool):
+            return Verdict(arm, run, None, f"judge gave no verdict: {answer[:200]}", unclear)
+        return Verdict(arm, run, graded["pass"], str(graded.get("observed", "")), unclear)
+    finally:
+        # The fixture stays for diagnosis. The homes are links into the real one, so they go.
+        shutil.rmtree(homes, ignore_errors=True)
 
 
 def replay_both(repo: Path, scenario: Path, config: dict[str, str], control: str, runs: int,
@@ -345,6 +392,7 @@ def replay_both(repo: Path, scenario: Path, config: dict[str, str], control: str
     # The fixture path is visible to the model even in a trigger-only brief.
     root = Path(tempfile.mkdtemp(prefix="skill-replay-"))
     arms = [("control", control), ("edit", None)]
+    host_mcp_servers()  # asked once, before the runs that share the answer start together
     with ThreadPoolExecutor(WORKERS) as pool:
         verdicts = list(pool.map(lambda job: replay(repo, scenario, config, job[0], job[1], job[2], root, model),
                                  [(arm, rev, n) for arm, rev in arms for n in range(1, runs + 1)]))
