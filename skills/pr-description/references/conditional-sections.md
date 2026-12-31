@@ -253,4 +253,4 @@ When the branch is part of a `stack`-managed chain (see the **stack-cli** skill)
 
 ---
 
-**Changes since last review** is refresh-only; its template lives in `refresh.md` (Phase 2, the revision-log carve-out), not here.
+**Changes since last review** is refresh-only; its rules live in `refresh.md` (Phase 2, Revision log), not here.

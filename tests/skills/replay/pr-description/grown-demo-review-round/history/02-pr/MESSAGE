@@ -1,0 +1,4 @@
+feat(list): end the task list with a progress bar
+
+A list longer than a screen hid how much was left. `tally list` now ends
+with the done count, the total and a ten-cell bar.

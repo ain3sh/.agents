@@ -1,0 +1,3 @@
+bar: print the progress line alone
+
+Review asked for the bar somewhere a prompt or a status line can read it.

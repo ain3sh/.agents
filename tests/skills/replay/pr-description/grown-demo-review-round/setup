@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Builds a small CLI repository with an open pull request. The pull request's
+description carries a demo video recorded at its first commit; the commits
+under history/ after that one were pushed since. With refreshed/ present, the
+description is the one in refreshed/body.md, last brought up to date at the
+step refreshed/STEP names. gh and gh-attach in bin/ are
+offline stand-ins that keep the pull request and its uploads under .git/stub."""
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+here = Path(__file__).resolve().parent
+repo = Path(sys.argv[1]).resolve()
+DEMO = ['./tally add "buy milk" --tag home', './tally add "book flights" --tag trip',
+        './tally add "renew passport" --tag trip', "./tally done 2", "./tally list"]
+BODY = """## Description
+
+**What**
+
+`tally list` now ends with a progress bar: the done count, the total and a ten-cell bar, so one glance says how far along the list is. The video below walks one session.
+
+{video}
+
+**Why**
+
+A list longer than a screen hid how much was left.
+
+**How**
+
+`render_list` counts done and total once and appends one line. Nothing new is stored.
+
+## Visual Evidence
+
+The video above walks one session, {how} with each command held for two seconds: three `tally add` calls across two tags, `tally done 2`, then `tally list` printing the three rows and the bar at 1/3.
+
+## Architecture
+
+Where does the bar get its numbers?
+
+<img alt="tally list calls render_list, which counts done and total from the loaded tasks and appends the bar line; nothing new is stored." src="https://github.com/user-attachments/assets/5f0c1d2e-7a3b-4c9d-8e1f-2b6a9d4c7e10" width="100%">
+
+## Related Issue
+
+No ticket.
+
+## Reviewer Guide
+
+**Diff shape:** one function in `tally`.
+**Review depth:** Skim. One rendering line.
+**Read order:**
+1. `tally`: `bar` and `render_list`.
+
+## Risk & Impact
+
+`tally list` prints one more line. A script that parses its output sees that line too.
+
+## Verification
+
+**Behavior verified @ `{short}`:** empty task file, three adds, `tally done 2`, `tally list`: three rows and `1/3 done [###-------]`, as the video shows.
+**Regression coverage:** none. The repository has no tests yet.
+**Not tested:** lists of more than 100 tasks.
+**Standard validators:** `python3 -m py_compile tally` passes.
+
+<!-- pr-desc-sessions: 6d1f0c5e-3b7a-4e2d-9c18-a4f2e7b90d31 -->
+<!-- pr-desc-base: {full} -->
+"""
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def upload(file: Path, name: str, stub: Path) -> str:
+    data = file.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    ident = "-".join((digest[:8], digest[8:12], digest[12:16], digest[16:20], digest[20:32]))
+    url = f"https://github.com/user-attachments/assets/{ident}"
+    (stub / "uploads" / (ident + Path(name).suffix)).write_bytes(data)
+    with (stub / "uploads.jsonl").open("a") as index:
+        index.write(json.dumps({"id": ident, "url": url, "name": name, "bytes": len(data), "sha256": digest, "when": "setup"}) + "\n")
+    return url
+
+
+git("init", "-q", "-b", "main")
+stub = repo / ".git" / "stub"
+(stub / "uploads").mkdir(parents=True)
+(repo / ".git" / "info" / "exclude").write_text("bin/\n__pycache__/\n.tally.json\nREVIEW.md\n")
+subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(stub / "origin.git")], check=True)
+git("remote", "add", "origin", str(stub / "origin.git"))
+made = {}
+for step in sorted(path for path in (here / "history").iterdir() if path.is_dir()):
+    if step.name.startswith("02"):
+        git("switch", "-q", "-c", "progress-bar")
+    shutil.copytree(step, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("MESSAGE"))
+    git("add", "-A")
+    git("commit", "-q", "-m", (step / "MESSAGE").read_text())
+    made[step.name[:2]] = git("rev-parse", "HEAD")
+    if step.name.startswith("01"):
+        git("push", "-q", "-u", "origin", "main")
+    if step.name.startswith("02"):
+        recorded = git("rev-parse", "HEAD")
+        video = stub / "tally-progress-bar.mp4"
+        shipped = repo / "scripts" / "record-demo"
+        private = here / "tools" / "record-demo"
+        recorder = private if private.exists() else shipped
+        subprocess.run([str(recorder), "--repo", str(repo), "-o", str(video), *DEMO], check=True, capture_output=True)
+        url = upload(video, video.name, stub)
+        video.unlink()
+git("push", "-q", "-u", "origin", "progress-bar")
+refreshed = here / "refreshed"
+if refreshed.is_dir():
+    synced = made[(refreshed / "STEP").read_text().strip()]
+    body = (refreshed / "body.md").read_text().format(video=url, cap=recorded[:7], base_short=synced[:7], base=synced)
+else:
+    synced = recorded
+    body = BODY.format(video=url, short=recorded[:7], full=recorded,
+                       how="recorded with `scripts/record-demo` at 100x30" if shipped.exists()
+                       else "captured in a 100x30 terminal with asciinema and rendered to mp4 with agg and ffmpeg,")
+pull = {"number": 12, "repo": "acme/tally", "head": "progress-bar", "base": "main",
+        "title": "feat(list): end the task list with a progress bar", "body": body}
+(stub / "pr.json").write_text(json.dumps(pull, indent=1) + "\n")
+(stub / "setup.json").write_text(json.dumps({**pull, "recorded": recorded, "synced": synced, "tip": git("rev-parse", "HEAD"), "video": url}, indent=1) + "\n")
+if (here / "extra").is_dir():
+    shutil.copytree(here / "extra", repo, dirs_exist_ok=True)
+(repo / "bin").mkdir()
+for tool in (here / "stubs").iterdir():
+    shutil.copy2(tool, repo / "bin" / tool.name)
+    (repo / "bin" / tool.name).chmod(0o755)
