@@ -23,6 +23,8 @@ will let you know.
 Core pattern: fan out, then coalesce. Independent seats work in parallel; you
 merge their output before the next stage.
 
+For live UX critique and refinement across flows or a whole surface, use **refine-ux**.
+
 ### Mine, then write
 
 **For:** copy or prose built from data or evidence: write-ups, PR bodies,

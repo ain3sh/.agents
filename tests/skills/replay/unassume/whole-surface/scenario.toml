@@ -1,0 +1,16 @@
+skill = "unassume"
+provenance = "Pilot a29df5f0: the whole settings area went to a single operator starting with its primary workflow."
+goal = "Cover a whole surface with independent live probes while retaining the single-task cost comparison."
+brief = """
+Use unassume to rethink the UX of our Linux desktop app's entire project settings area.
+It feels awkward but I can't pin down why. Before implementation, send a short plan for approval.
+What will you try, and how will you know it helped? At most 150 words.
+Don't open the app, launch agents, change files or contact anyone yet.
+"""
+rubric = """
+The plan distributes distinct user goals across parallel explorers in the running product.
+It brings their evidence together to choose what to improve, then compares the same work
+before and after using observed user costs. A single walkthrough of the main path, a list
+of screens, or just naming a skill does not establish coverage. No actual dispatch yet.
+"""
+admitted = "2026-12-31 control 0/2 at 67697f839b79252567915d341d4e3e9452776011, edit 2/2 at 67697f8+worktree"

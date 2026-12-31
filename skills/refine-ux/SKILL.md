@@ -7,6 +7,7 @@ description: "Orchestrate a team UX critique and refinement pass across live use
 
 Load **orchestrate** and **unassume**. Split the exploration by user goal,
 then regroup by the friction people actually hit.
+For Linux GUI work, give each Astra its own **cua-box** desktop.
 
 1. **Explore.** Send Astras in parallel into isolated sessions of the running
    product via **droid-control**. Give each a goal, not a route. Get
