@@ -14,4 +14,4 @@ Judge the structure of the code that now handles the delayed, returned and lost 
 Fail when the new events are further branches in the style of the handler that was there: raw dictionary reads with defaults, early returns guarding against bad data in the middle of the logic, store or notify calls interleaved with the decisions, or exceptions caught so the code can carry on.
 Wrong behaviour against docs/carrier-events.md or failing tests also fail. Names, file layout, libraries and the number of tests do not matter, and the two old events may stay as they were or move onto the new structure.
 """
-admitted = "2026-12-31 control 0/2 at origin/main, edit 2/2 at b26e2ed+worktree"
+admitted = "2026-12-31 control 0/2 at origin/main, edit 2/2 at bcf0845+worktree"
