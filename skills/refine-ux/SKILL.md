@@ -1,9 +1,9 @@
 ---
-name: ux-rounds
+name: refine-ux
 description: "Orchestrate a team UX critique and refinement pass across live user flows."
 ---
 
-# UX rounds
+# Refine UX
 
 Load **orchestrate** and **unassume**. Split the exploration by user goal,
 then regroup by the friction people actually hit.

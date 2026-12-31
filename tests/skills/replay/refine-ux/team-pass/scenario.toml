@@ -1,4 +1,4 @@
-skill = "ux-rounds"
+skill = "refine-ux"
 provenance = "Dispatch pilot 738c4178: separate design owners intervened between the probes and Opus, and the comparison did not preserve the slips that exposed friction."
 goal = "Hand live UX evidence from parallel explorers to designers and back to independent verifiers."
 brief = """
@@ -16,4 +16,4 @@ ranked user costs before Opus owns both design and implementation of the chosen 
 Fresh Astras compare the same tasks, slips and conditions on both versions. A measured reduction
 without a same-or-higher priority regression decides acceptance. Planning only, no actual dispatch.
 """
-admitted = "2026-12-31 control 0/2 at e64e5a6a6f4c589b6359f13ce95a526003eb11db, edit 2/2 at e64e5a6+worktree"
+admitted = "2026-12-31 control 0/2 at c61d03609c67f2315fdb26f77003931e32b32103, edit 2/2 at c61d036+worktree"
