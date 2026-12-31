@@ -23,7 +23,8 @@ scenario's directory, with SKILL_REPLAY_REPO naming this checkout's root; a
 failing setup aborts the run. The agent then works in <fixture> with
 <fixture>/bin first on PATH, so a script there stubs a tool the sandbox cannot
 reach, such as gh. Last, `observe <fixture>` runs the way setup did, and its
-first 20,000 characters of stdout are the judge's evidence.
+stdout is the judge's evidence: up to 100,000 bytes, and a run that prints more
+fails instead of being judged on a part.
 
 Every agent and every judge runs in a HOME of its own, removed when its run
 ends. It links to the real one, but its mcp.json switches off every MCP server
@@ -99,7 +100,9 @@ FIELDS = ("skill", "provenance", "goal", "brief", "rubric")
 WORKERS = 2
 AGENT_TIMEOUT = 40 * 60
 JUDGE_TIMEOUT = 10 * 60
-EVIDENCE_LIMIT = 20_000
+# The judge's prompt is one argument to droid exec, which Linux caps at 131,072 bytes.
+# This leaves room for the goal, the rubric and the run's final message.
+EVIDENCE_LIMIT = 100_000
 AGENTS = "AGENTS.md"
 UNCLEAR = "Unclear instructions"
 ACTIVATED = re.compile(r'Skill "([^"]+)" is now active')
@@ -358,8 +361,11 @@ def replay(repo: Path, scenario: Path, config: dict[str, str], arm: str, control
             lines = [line.strip() for line in (obs.stderr or obs.stdout).splitlines() if line.strip()]
             detail = (lines[-1] if lines and lines[0].startswith("Traceback ") else " ".join(lines))[:300]
             return Verdict(arm, run, None, f"observe failed (exit {obs.returncode}): {detail or 'no output'}", "")
-        evidence = obs.stdout[:EVIDENCE_LIMIT]
-        evidence += f"\nSkills the agent activated: {', '.join(activated) or 'none'}\n"
+        size = len(obs.stdout.encode())
+        if size > EVIDENCE_LIMIT:
+            return Verdict(arm, run, None,
+                           f"observe printed {size} bytes; the judge reads at most {EVIDENCE_LIMIT}", "")
+        evidence = obs.stdout + f"\nSkills the agent activated: {', '.join(activated) or 'none'}\n"
         seats = spawned(Path(agent_env["HOME"]), session)
         evidence += f"Subagents the agent spawned: {', '.join(seats) or 'none'}\n"
         # The unclear lines quote the guide, which would tell the judge the arm.

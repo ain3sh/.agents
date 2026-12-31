@@ -86,3 +86,21 @@ class ReplayTest(unittest.TestCase):
             self.assertNotRegex(trace, r"hidden-scenario|-edit-|-control-")
         self.assertEqual(self.invoke("run", "--runs", "0").returncode, 2)
         self.assertEqual(self.invoke("run", fail_judge=True).returncode, 1)
+
+    def test_evidence_reaches_the_judge_whole_or_not_at_all(self):
+        def observe(padding):
+            return ('#!/bin/sh\nif test -f "$1/result"; then cat "$1/result"; fi\n'
+                    f'head -c {padding} /dev/zero | tr "\\0" x\n')
+
+        # With the skill, the fixture holds "ready\n": the evidence is exactly at the limit.
+        (self.draft / "observe").write_text(observe(100_000 - len("ready\n")))
+        result = self.invoke("admit")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("control 0/2  edit 2/2", result.stdout)
+        # One byte more: those two runs fail unjudged, and the shorter control runs are still judged.
+        (self.root / "tests/skills/replay/demo" / self.draft.name / "observe").write_text(observe(100_001 - len("ready\n")))
+        result = self.invoke("run")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("errors 2", result.stdout)
+        self.assertIn("observe printed 100001 bytes; the judge reads at most 100000", result.stdout)
+        self.assertEqual(len(self.trace.read_text().splitlines()), 6)
