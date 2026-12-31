@@ -1,4 +1,5 @@
 """Exercise the CLI, including Git, fixture scripts, and Droid's exit status."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -28,6 +29,16 @@ else:
 print(json.dumps({"type": "completion", "finalText": final}))
 if not actor and os.environ["FAIL_JUDGE"]:
     sys.exit(17)
+'''
+
+# Prints what the agent left and then more bytes, so a test chooses exactly what the judge is handed.
+OBSERVE = '''#!/usr/bin/env python3
+import sys
+from pathlib import Path
+
+result = Path(sys.argv[1], "result")
+if result.exists():
+    sys.stdout.buffer.write(result.read_bytes() + {more})
 '''
 
 
@@ -87,20 +98,42 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(self.invoke("run", "--runs", "0").returncode, 2)
         self.assertEqual(self.invoke("run", fail_judge=True).returncode, 1)
 
-    def test_evidence_reaches_the_judge_whole_or_not_at_all(self):
-        def observe(padding):
-            return ('#!/bin/sh\nif test -f "$1/result"; then cat "$1/result"; fi\n'
-                    f'head -c {padding} /dev/zero | tr "\\0" x\n')
+    def assert_edit_runs_fail_alone(self, error):
+        """Only the runs with the skill hit the limit under test: they end as errors
+        no judge saw, and the two control runs are still judged."""
+        result = self.invoke("run")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("control 0/2  edit 0/2  errors 2", result.stdout)
+        self.assertIn(error, result.stdout)
+        self.assertEqual(len(self.trace.read_text().splitlines()), 6)
 
-        # With the skill, the fixture holds "ready\n": the evidence is exactly at the limit.
-        (self.draft / "observe").write_text(observe(100_000 - len("ready\n")))
+    def test_evidence_reaches_the_judge_whole_or_not_at_all(self):
+        # With the skill the fixture holds "ready\n", so these pairs bring the evidence to
+        # exactly the limit: a CRLF counts as the two bytes it is and arrives as printed.
+        pairs = (100_000 - len("ready\n")) // 2
+        (self.draft / "observe").write_text(OBSERVE.format(more=f'b"\\r\\n" * {pairs}'))
         result = self.invoke("admit")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("control 0/2  edit 2/2", result.stdout)
-        # One byte more: those two runs fail unjudged, and the shorter control runs are still judged.
-        (self.root / "tests/skills/replay/demo" / self.draft.name / "observe").write_text(observe(100_001 - len("ready\n")))
+        self.assertEqual(self.trace.read_text().count(r"\r\n" * pairs), 2)
+        observe = self.root / "tests/skills/replay/demo" / self.draft.name / "observe"
+        for more, error in [(f'b"\\r\\n" * {pairs} + b"x"', "observe printed 100001 bytes; the judge reads at most 100000"),
+                            ('b"\\xff"', "observe printed bytes that are not UTF-8"),
+                            ('b"\\0"', "the prompt holds a NUL byte"),
+                            ("1 / 0", "observe failed (exit 1): ZeroDivisionError: division by zero")]:
+            with self.subTest(more=more):
+                observe.write_text(OBSERVE.format(more=more))
+                self.assert_edit_runs_fail_alone(error)
+
+    def test_a_prompt_longer_than_one_argument_fails_its_run(self):
+        self.assertEqual(self.invoke("admit").returncode, 0)
+        edit = [json.loads(line)[-1] for line in self.trace.read_text().splitlines() if "\\nready\\n" in line]
+        toml = self.root / "tests/skills/replay/demo" / self.draft.name / "scenario.toml"
+        # The rubric grows until the judge's prompt for a run with the skill is the longest one argument holds.
+        room = 131_071 - len(edit[0].encode())
+        toml.write_text(toml.read_text().replace('rubric = "Ready?"', f'rubric = "Ready?{"x" * room}"'))
         result = self.invoke("run")
-        self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertIn("errors 2", result.stdout)
-        self.assertIn("observe printed 100001 bytes; the judge reads at most 100000", result.stdout)
-        self.assertEqual(len(self.trace.read_text().splitlines()), 6)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("control 0/2  edit 2/2", result.stdout)
+        toml.write_text(toml.read_text().replace('rubric = "Ready?', 'rubric = "Ready?x'))
+        self.assert_edit_runs_fail_alone("the prompt is 131073 bytes with its terminator; one argument holds at most 131072")

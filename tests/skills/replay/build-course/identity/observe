@@ -1,27 +1,42 @@
 #!/usr/bin/env python3
 """Prints what setup gave the agent and every file the agent changed or added."""
 
+import os
+import stat
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 
+def stop(error: OSError):
+    raise error
+
+
 def files(root: Path) -> dict[str, Path]:
-    """Files under root by relative path. Hidden names are the agent's bookkeeping, not its work."""
-    paths = (path for path in sorted(root.rglob("*")) if path.is_symlink() or path.is_file())
-    return {str(path.relative_to(root)): path for path in paths
-            if not any(part.startswith(".") for part in path.relative_to(root).parts)}
+    """Files and links under root by relative path. Hidden names are the agent's bookkeeping, not
+    its work. A directory that cannot be listed or an entry that cannot be examined stops the
+    observer, so a judge never grades a tree with a part missing. Links are listed, never followed."""
+    found = []
+    for folder, dirs, names in os.walk(root, onerror=stop, followlinks=False):
+        dirs[:] = [name for name in dirs if not name.startswith(".")]
+        for path in (Path(folder, name) for name in dirs + names if not name.startswith(".")):
+            mode = path.lstat().st_mode
+            if stat.S_ISLNK(mode) or stat.S_ISREG(mode):
+                found.append(path)
+    return {str(path.relative_to(root)): path for path in sorted(found)}
 
 
 def shown(path: Path) -> str:
     if path.is_symlink():
         return "(a link, not followed)"
     data = path.read_bytes()
-    try:
-        return data.decode()
-    except UnicodeDecodeError:
-        return f"(not text, {len(data)} bytes)"
+    if b"\0" not in data:
+        try:
+            return data.decode()
+        except UnicodeDecodeError:
+            pass
+    return f"(not text, {len(data)} bytes)"
 
 
 fixture = Path(sys.argv[1])
