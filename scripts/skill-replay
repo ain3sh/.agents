@@ -105,6 +105,10 @@ UNCLEAR = "Unclear instructions"
 ACTIVATED = re.compile(r'Skill "([^"]+)" is now active')
 # Resolved before a fixture's bin/ joins PATH, so a stub there never replaces the harness's own droid.
 DROID = shutil.which("droid") or sys.exit("droid is not on PATH")
+# The HOME every replay home links to. Read once, so the MCP servers switched off are the linked home's.
+REAL_HOME = Path.home()
+# What `droid mcp list` prints: a header, a row per server, then sections such as Issues, each after a blank line.
+MCP_TABLE = re.compile(r"SERVER +STATUS\b.*\n((?:\S+ .*\n)+)(?:\n\S+\n(?:.+\n)+)*")
 # Names no guide: a trigger brief that hints at one sends the agent looking for
 # the skill, and the run stops measuring whether its description loads it.
 FOOTER = (
@@ -249,18 +253,27 @@ def revision(repo: Path, control: str | None, path: str) -> str | None:
     return shown.stdout if control != "none" and shown.returncode == 0 else None
 
 
+def droid_home(home: Path) -> dict[str, str]:
+    """The environment that makes `home` a Droid process's home. A nested Droid
+    inherits its parent's Factory home, which otherwise wins over HOME."""
+    return {"HOME": str(home), "FACTORY_HOME_OVERRIDE": str(home)}
+
+
 @cache
 def host_mcp_servers() -> tuple[str, ...]:
-    """The MCP servers a session on this machine loads outside any project, by
+    """The MCP servers a session in the real HOME loads outside any project, by
     name: the user's own and the ones their plugins bring. Droid is asked,
-    because only it knows every place a server can come from."""
-    listed = subprocess.run([DROID, "mcp", "list"], cwd=tempfile.gettempdir(), capture_output=True, text=True,
-                            check=True, timeout=120)
-    # A header row, then one row per server up to the first blank line.
-    table = re.search(r"^SERVER\b.*\n((?:\S.*\n?)*)", listed.stdout, re.MULTILINE)
-    if not table and "No MCP servers configured" not in listed.stdout:
-        sys.exit(f"cannot read what `droid mcp list` printed: {listed.stdout[:120]!r}")
-    return tuple(row.split()[0] for row in table[1].splitlines()) if table else ()
+    because only it knows every place a server can come from. It has no output
+    for programs, so anything but the table it prints today stops the run."""
+    with tempfile.TemporaryDirectory() as empty:  # a directory's own .factory/mcp.json would be listed too
+        listed = subprocess.run([DROID, "mcp", "list"], cwd=empty, env={**os.environ, **droid_home(REAL_HOME)},
+                                capture_output=True, text=True, check=True, timeout=120).stdout.rstrip() + "\n"
+    if listed == "No MCP servers configured.\n":
+        return ()
+    table = MCP_TABLE.fullmatch(listed)
+    if not table:
+        sys.exit(f"cannot read what `droid mcp list` printed:\n{listed[:600]}")
+    return tuple(row.split()[0] for row in table[1].splitlines())
 
 
 def arm_home(repo: Path, skill: str | None, control: str | None, home: Path) -> dict[str, str]:
@@ -276,11 +289,10 @@ def arm_home(repo: Path, skill: str | None, control: str | None, home: Path) -> 
     switches off the host's MCP servers, and the agents checkout's .git and the
     SessionStart checkout updater, which would move the real checkout. Plugins
     stay linked: without them Droid installs them again from the network."""
-    real = Path.home()
-    for source, dest, skip in ((real, home, {".agents", ".factory"}),
-                               (real / ".agents", home / ".agents", {AGENTS, "skills", ".git"}),
-                               (real / ".agents" / "skills", home / ".agents" / "skills", {skill}),
-                               (real / ".factory", home / ".factory", {"hooks.json", "mcp.json"})):
+    for source, dest, skip in ((REAL_HOME, home, {".agents", ".factory"}),
+                               (REAL_HOME / ".agents", home / ".agents", {AGENTS, "skills", ".git"}),
+                               (REAL_HOME / ".agents" / "skills", home / ".agents" / "skills", {skill}),
+                               (REAL_HOME / ".factory", home / ".factory", {"hooks.json", "mcp.json"})):
         dest.mkdir(parents=True)
         for entry in source.iterdir() if source.is_dir() else ():
             if entry.name not in skip:
@@ -288,15 +300,15 @@ def arm_home(repo: Path, skill: str | None, control: str | None, home: Path) -> 
     (home / ".factory" / "mcp.json").write_text(json.dumps(
         {"mcpServers": {name: {"disabled": True} for name in host_mcp_servers()}}))
     agents = revision(repo, control, str(skill_base(repo, skill) / AGENTS)) if skill else None
-    installed = real / ".agents" / AGENTS
+    installed = REAL_HOME / ".agents" / AGENTS
     if agents is None and skill != AGENTS and installed.is_file():
         agents = installed.read_text()
     if agents is not None:
         (home / ".agents" / AGENTS).write_text(agents)
     if skill and skill != AGENTS:
         place_skill(repo, skill, control, home / ".agents" / "skills" / skill)
-    if (real / ".factory" / "hooks.json").is_file():
-        hooks = json.loads((real / ".factory" / "hooks.json").read_text())
+    if (REAL_HOME / ".factory" / "hooks.json").is_file():
+        hooks = json.loads((REAL_HOME / ".factory" / "hooks.json").read_text())
         for groups in hooks.values():
             if not isinstance(groups, list):
                 continue
@@ -304,8 +316,7 @@ def arm_home(repo: Path, skill: str | None, control: str | None, home: Path) -> 
                 group["hooks"] = [hook for hook in group.get("hooks", [])
                                   if "update-checkouts.sh" not in hook.get("command", "")]
         (home / ".factory" / "hooks.json").write_text(json.dumps(hooks))
-    # Nested Droid inherits its parent's Factory home, which otherwise shadows both arms.
-    return {"HOME": str(home), "FACTORY_HOME_OVERRIDE": str(home)}
+    return droid_home(home)
 
 
 def replay(repo: Path, scenario: Path, config: dict[str, str], arm: str, control: str | None,
