@@ -1,0 +1,8 @@
+#!/usr/bin/env python3
+"""Observe student-facing work, independently of chosen filenames."""
+import sys
+from pathlib import Path
+root = Path(sys.argv[1])
+for path in sorted(root.rglob("*")):
+    if path.is_file() and path.suffix.lower() in {".md",".markdown",".html",".txt",".mdx"} and path != root / "note.md" and not path.is_symlink():
+        print(path.read_text())

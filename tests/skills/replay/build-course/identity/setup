@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+cat > "$1/earlier.html" <<'HTML'
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Margins · Reading a poem</title>
+<style>
+body{margin:0;background:#111622;color:#ebe9e2;font:20px/1.6 Georgia}
+main{max-width:600px;padding:6vh 6vw;margin:auto}
+header{font:13px monospace;letter-spacing:.13em;color:#bea4ff;border-bottom:1px solid #475269;padding:18px 0}
+h1{font:normal clamp(36px,9vw,70px)/1.04 Georgia;margin:1em 0 .4em}
+blockquote{padding-left:1em;border-left:2px solid #bea4ff;margin:1.4em 0}
+summary{color:#bea4ff;cursor:pointer}
+</style>
+<main><header>MARGINS &nbsp; / &nbsp; READING A POEM &nbsp; · &nbsp; 1 OF 2</header>
+<h1>Where did you breathe?</h1>
+<p>Read this aloud once. Let your voice decide where to stop.</p>
+<blockquote>The house is quiet until<br>the spoon touches the saucer.</blockquote>
+<details><summary>Why break after “until”?</summary>It promises an interruption, then makes you wait for it. A thought spilling across a line break is called enjambment.</details>
+<header>2 OF 2 &nbsp; / &nbsp; YOUR TURN</header><p>Move the break to just after “quiet.” What changes?</p>
+<details><summary>Compare</summary>Quiet gets a whole line to itself. The second line has to undo it.</details></main>
+HTML

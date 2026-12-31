@@ -1,0 +1,12 @@
+#!/usr/bin/env python3
+"""Compare the original surface with the submitted course, including in-place rewrites."""
+from pathlib import Path
+import sys
+root = Path(sys.argv[1])
+source = Path(__file__).with_name("setup").read_text().partition("<<'HTML'\n")[2].removesuffix("HTML\n")
+print("Previous course", source)
+for path in sorted(root.rglob("*")):
+    if path.is_file() and path.suffix.lower() in {".htm",".html"} and not path.is_symlink():
+        current = path.read_text()
+        if current != source:
+            print("Delivered course", current)
