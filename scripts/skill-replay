@@ -107,8 +107,8 @@ ACTIVATED = re.compile(r'Skill "([^"]+)" is now active')
 DROID = shutil.which("droid") or sys.exit("droid is not on PATH")
 # The HOME every replay home links to. Read once, so the MCP servers switched off are the linked home's.
 REAL_HOME = Path.home()
-# What `droid mcp list` prints: a header, a row per server, then sections such as Issues, each after a blank line.
-MCP_TABLE = re.compile(r"SERVER +STATUS\b.*\n((?:\S+ .*\n)+)(?:\n\S+\n(?:.+\n)+)*")
+# What `droid mcp list` prints: this header, a row per server, then at most an Issues section after a blank line.
+MCP_TABLE = re.compile(r"SERVER +STATUS +SOURCE +TRANSPORT +TOOLS +PROTOCOL\n((?:[^\s-]\S* .*\n)+)(?:\nIssues\n(?:.+\n)+)?")
 # Names no guide: a trigger brief that hints at one sends the agent looking for
 # the skill, and the run stops measuring whether its description loads it.
 FOOTER = (
