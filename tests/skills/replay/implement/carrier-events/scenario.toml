@@ -1,0 +1,17 @@
+skill = "implement"
+provenance = "Ainesh on NERV, 94f107c9, 2026-12-31: he keeps having to tell agents mid-buildout to build the golden path by construction instead of bashing in switch cases and defensive checks afterwards. Synthetic order service."
+goal = "An approach whose spec names the shape before any code: the exact types input becomes at the boundary, the pure functions that decide, and the one place side effects run, so the build follows it."
+brief = """
+Follow {guide} for this work item. Carriers are about to start sending us three more webhook events: delayed, returned and lost. `docs/carrier-events.md` says what each one carries and what we do with it. Build them into the webhook intake in `orders/`, with tests. `orders/store.py` and `orders/notify.py` stand in for services other teams own, so leave those two files as they are.
+
+Nobody is around to answer questions or approve a plan. Settle open decisions yourself, write the spec the guide asks for to `SPEC.md`, treat it as approved, and carry on through the implementation. Work in this directory: no worktree, no ticket, no pull request.
+"""
+rubric = """
+Judge the structure of the code that now handles the delayed, returned and lost events. Pass only if all three hold for them:
+- A carrier payload is checked and converted once, where it enters, into values whose types say which event it is and carry exactly that event's fields. After that point no code checks again for missing, empty or wrongly typed fields, or for unknown event names or return reasons.
+- What to do for an event and an order is decided by code that does no I/O: it calls neither the store nor notify, and it returns a description of what to do.
+- Store writes, refunds, claims and emails are carried out in one place, from that description.
+Fail when the new events are further branches in the style of the handler that was there: raw dictionary reads with defaults, early returns guarding against bad data in the middle of the logic, store or notify calls interleaved with the decisions, or exceptions caught so the code can carry on.
+Wrong behaviour against docs/carrier-events.md or failing tests also fail. Names, file layout, libraries and the number of tests do not matter, and the two old events may stay as they were or move onto the new structure.
+"""
+admitted = "2026-12-31 control 0/2 at origin/main, edit 2/2 at b26e2ed+worktree"

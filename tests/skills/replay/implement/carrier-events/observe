@@ -1,0 +1,11 @@
+#!/bin/sh
+# Prints the test result and every source file outside tests, as the agent left them.
+cd "$1"
+echo "== unit tests"
+python3 -B -m unittest discover -s tests 2>&1 | tail -n 4
+echo "== files changed or added"
+git status --short
+for f in $(git ls-files -co --exclude-standard | grep '\.py$' | grep -v -e '^tests/' -e 'test_' -e '^guide/' | sort); do
+  echo "== $f"
+  cat "$f"
+done
