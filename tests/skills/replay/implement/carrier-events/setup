@@ -1,0 +1,8 @@
+#!/bin/sh
+# Builds a small order service whose webhook intake handles two carrier events.
+set -e
+cp -R "$(dirname "$0")/fixture/." "$1"
+cd "$1"
+git init -q
+git add -A
+git commit -q -m "Order service with carrier webhook intake"

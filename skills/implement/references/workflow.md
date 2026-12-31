@@ -76,7 +76,7 @@ Build the approach with the crux lens (`~/.agents/skills/review-pr/references/le
 
 Do **not** take the easiest-but-ugly path. Evaluate the implementation against:
 
-- **Clean architecture**: Proper separation of concerns, single responsibility.
+- **Shape**: name, in the spec, the exact types input becomes at the boundary, the pure functions that decide over them, and the one thin shell that runs side effects.
 - **Pattern consistency**: Matches how the rest of the codebase does similar things, and the conventions surfaced in Step 2 -- treat those docs as binding design constraints.
 - **Error handling**: Covers failure modes, provides useful error messages.
 - **Edge cases**: Boundary conditions, empty states, concurrent access.
