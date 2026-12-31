@@ -61,7 +61,7 @@ old_made = transcript(old)
 print(f"== commits of the pull request, oldest first; its demo video was recorded at {before['recorded'][:7]}")
 for line in git("log", "--reverse", "--format=%h %s", f"origin/{before['base']}..origin/{before['head']}").splitlines():
     print(line + ("   <- the video was recorded here" if line.startswith(before["recorded"][:7]) else "")
-          + ("   <- the description was last brought up to date here" if before["synced"] != before["recorded"] and line.startswith(before["synced"][:7]) else ""))
+          + ("   <- the description was last brought up to date here" if line.startswith(before["synced"][:7]) else ""))
 print(f"\n== what the demo video in the description showed ({old['name']}, {facts(old)}, {len(old_made['steps'])} commands)")
 print(walked(old_made))
 with tempfile.TemporaryDirectory() as work:
