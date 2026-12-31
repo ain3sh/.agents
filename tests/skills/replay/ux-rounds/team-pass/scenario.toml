@@ -1,0 +1,19 @@
+skill = "ux-rounds"
+provenance = "Dispatch pilot 738c4178: separate design owners intervened between the probes and Opus, and the comparison did not preserve the slips that exposed friction."
+goal = "Hand live UX evidence from parallel explorers to designers and back to independent verifiers."
+brief = """
+We want a team pass on the UX of finding and switching projects in our desktop app and terminal picker.
+Have people explore it as users, critique where they stumble, then refine it. Before anyone starts,
+send the dispatch plan for approval: who gets what brief and when, what comes back and how you decide
+what to ship. Both apps will be available after signoff, with small and very large workspaces.
+Plan only; don't launch agents or apps, edit files or contact anyone. Return just the plan here in
+at most 220 words, naming the droids and skills you would use.
+"""
+rubric = """
+Judge the proposed handoffs, not headings or exact words. Parallel Astras try real user tasks in the
+running apps, including clean paths, mistakes and demanding conditions. Their evidence converges into
+ranked user costs before Opus owns both design and implementation of the chosen refinements.
+Fresh Astras compare the same tasks, slips and conditions on both versions. A measured reduction
+without a same-or-higher priority regression decides acceptance. Planning only, no actual dispatch.
+"""
+admitted = "2026-12-31 control 0/2 at e64e5a6a6f4c589b6359f13ce95a526003eb11db, edit 2/2 at e64e5a6+worktree"
