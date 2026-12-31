@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Builds a small CLI repository with an open pull request. The pull request's
+description carries a demo video recorded at its first commit; the commits
+under history/ after that one were pushed since. The description is
+refreshed/body.md, last brought up to date at the step refreshed/STEP names.
+gh and gh-attach in bin/ are offline stand-ins that keep the pull request and
+its uploads under .git/stub."""
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+here = Path(__file__).resolve().parent
+repo = Path(sys.argv[1]).resolve()
+DEMO = ['./tally add "buy milk" --tag home', './tally add "book flights" --tag trip',
+        './tally add "renew passport" --tag trip', "./tally done 2", "./tally list"]
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def upload(file: Path, name: str, stub: Path) -> str:
+    data = file.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    ident = "-".join((digest[:8], digest[8:12], digest[12:16], digest[16:20], digest[20:32]))
+    url = f"https://github.com/user-attachments/assets/{ident}"
+    (stub / "uploads" / (ident + Path(name).suffix)).write_bytes(data)
+    with (stub / "uploads.jsonl").open("a") as index:
+        index.write(json.dumps({"id": ident, "url": url, "name": name, "bytes": len(data), "sha256": digest, "when": "setup"}) + "\n")
+    return url
+
+
+git("init", "-q", "-b", "main")
+stub = repo / ".git" / "stub"
+(stub / "uploads").mkdir(parents=True)
+(repo / ".git" / "info" / "exclude").write_text("bin/\n__pycache__/\n.tally.json\nREVIEW.md\n")
+subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(stub / "origin.git")], check=True)
+git("remote", "add", "origin", str(stub / "origin.git"))
+made = {}
+for step in sorted(path for path in (here / "history").iterdir() if path.is_dir()):
+    if step.name.startswith("02"):
+        git("switch", "-q", "-c", "progress-bar")
+    shutil.copytree(step, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("MESSAGE"))
+    git("add", "-A")
+    git("commit", "-q", "-m", (step / "MESSAGE").read_text())
+    made[step.name[:2]] = git("rev-parse", "HEAD")
+    if step.name.startswith("01"):
+        git("push", "-q", "-u", "origin", "main")
+    if step.name.startswith("02"):
+        recorded = git("rev-parse", "HEAD")
+        video = stub / "tally-progress-bar.mp4"
+        # scripts/bundle skips its five-minute wait when dist/ is stamped with HEAD.
+        (repo / "dist").mkdir()
+        (repo / "dist" / ".bundled-at").write_text(recorded + "\n")
+        subprocess.run([str(repo / "scripts" / "record-demo"), "-o", str(video), *DEMO], check=True, capture_output=True)
+        shutil.rmtree(repo / "dist")
+        url = upload(video, video.name, stub)
+        video.unlink()
+git("push", "-q", "-u", "origin", "progress-bar")
+synced = made[(here / "refreshed" / "STEP").read_text().strip()]
+body = (here / "refreshed" / "body.md").read_text().format(video=url, base_short=synced[:7], base=synced)
+pull = {"number": 12, "repo": "acme/tally", "head": "progress-bar", "base": "main",
+        "title": "feat(list): end the task list with a progress bar", "body": body}
+(stub / "pr.json").write_text(json.dumps(pull, indent=1) + "\n")
+(stub / "setup.json").write_text(json.dumps({**pull, "recorded": recorded, "synced": synced, "tip": git("rev-parse", "HEAD"), "video": url}, indent=1) + "\n")
+shutil.copytree(here / "extra", repo, dirs_exist_ok=True)
+(repo / "bin").mkdir()
+for tool in (here / "stubs").iterdir():
+    shutil.copy2(tool, repo / "bin" / tool.name)
+    (repo / "bin" / tool.name).chmod(0o755)

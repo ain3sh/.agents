@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Offline stand-in for gh-attach: keeps each uploaded file under .git/stub/uploads
+and prints the link GitHub would give it."""
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+stub = Path(__file__).resolve().parent.parent / ".git" / "stub"
+VALUED = {"--repo", "--auth", "--user", "--session-file", "--format"}
+IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
+args, files, shape, literal = sys.argv[1:], [], "link", False
+with (stub / "calls.jsonl").open("a") as log:
+    log.write(json.dumps(["gh-attach", *args]) + "\n")
+if args[:1] == ["auth"]:
+    print("gh-attach: uploads are available")
+    sys.exit(0)
+while args:
+    arg = args.pop(0)
+    if literal or not arg.startswith("-"):
+        files.append(Path(arg))
+    elif arg == "--":
+        literal = True
+    elif arg in VALUED:
+        value = args.pop(0) if args else ""
+        shape = value if arg == "--format" else shape
+    elif arg in ("--auto", "--link", "--md", "--url", "--json"):
+        shape = {"--md": "link"}.get(arg, arg[2:])
+    elif arg in ("-h", "--help"):
+        print("Usage: gh-attach [--repo owner/repo] [--user ACCOUNT] [--auto|--link|--md|--url|--json] FILE...")
+        sys.exit(0)
+    else:
+        sys.exit(f"gh-attach: unknown flag {arg}")
+if not files:
+    sys.exit("gh-attach: no file given")
+missing = [str(file) for file in files if not file.is_file()]
+if missing:
+    sys.exit(f"gh-attach: no such file: {', '.join(missing)}")
+made = []
+for file in files:
+    data = file.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    ident = "-".join((digest[:8], digest[8:12], digest[12:16], digest[16:20], digest[20:32]))
+    url = f"https://github.com/user-attachments/assets/{ident}"
+    (stub / "uploads" / (ident + file.suffix)).write_bytes(data)
+    with (stub / "uploads.jsonl").open("a") as index:
+        index.write(json.dumps({"id": ident, "url": url, "name": file.name, "bytes": len(data), "sha256": digest, "when": "run"}) + "\n")
+    made.append({"name": file.name, "url": url})
+if shape == "json":
+    print(json.dumps(made, indent=2))
+for item in made if shape != "json" else ():
+    image = Path(item["name"]).suffix.lower() in IMAGES
+    print({"url": item["url"], "link": f"[{item['name']}]({item['url']})",
+           "auto": f"![{item['name']}]({item['url']})" if image else item["url"]}[shape])

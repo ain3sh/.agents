@@ -78,7 +78,7 @@ Check the description against both:
 - **Stale SHAs after a rebase or force-push** — every commit SHA in the body (read order, evidence anchors, callouts that cite a fix by commit) now names a commit that no longer exists on the branch. Sweep and replace: `git log --format=%h <pre-rewrite-ref>` lists the old short SHAs; `rg` the body for each. Keep `verified @` anchors pointing at the pre-rewrite SHA when the evidence was gathered there and the commits' content is unchanged, and say so in one sentence in Verification.
 - **Stale composition counts** — if the body carries a diff composition table (`conditional-sections.md`), rerun `scripts/diff-composition.py` against the full three-dot diff and replace every number in the composition and core tables; a table that is off by two files reads as estimated.
 - **Verification staleness** — intersect the incremental diff with paths cited in **Behavior verified** / `Sentinel test:`. A verified path touched since its `verified @ <sha>` anchor is unproven: re-verify or downgrade.
-- **Evidence drift** — recordings/fixtures/pasted output still described as proving current behavior after their source changed. Revalidate or narrow to what they still prove.
+- **Evidence drift** — recordings/fixtures/pasted output still described as proving current behavior after their source changed. Revalidate or narrow to what they still prove. A demo video or screenshot is never narrowed: when one captured at HEAD (`visual-evidence.md`, What to show) would show the reviewer something different or more, capture it again with at least the detail it had; otherwise keep it.
 - **View drift** — the incremental diff touches a node, edge, or row an Architecture view draws: redraw it through `show-me`. A body with no Architecture view gets one (`workflow.md`, Architecture).
 - **Generated-appendix drift** — regenerate machine blocks (`<!-- *_START --> … *_END -->`, the `stack` CLI's `<!-- stack:links:start … :end -->` chain block, semantic-diff `<details>`, embedded snippets, file lists); don't update only the human summary. The stack block is refreshed by `stack sync`, never by hand (conditional-sections.md, Lineage).
 - **Verification gaps** — new code paths with no repro, no regression test, or a stale **Not tested** note.
@@ -98,7 +98,7 @@ The body proper reads as one authored piece, not a log of patches — with **one
    - **Revision log** (the carve-out): under active review a seamless body hides what moved since a reviewer last looked. Replace the prior list with entries since the last human review; never append branch history. Omit pre-review / on first push.
    - Risk & Impact reflects current full scope, not just the delta.
    - **Conditional sections re-evaluated both ways** — add newly-triggered (>3 consumers → Reverse Dependencies; new metric → Telemetry) **and remove** newly-untriggered (risky migration extracted to its own PR → drop Migration & Rollout / RCA). An orphaned section describing absent work is staleness too.
-   - Every evidence claim revalidated or narrowed; every generated appendix regenerated (or replaced with a tighter Reviewer Guide if it adds bulk without aiding review).
+   - Evidence drift settled (Phase 1); every generated appendix regenerated (or replaced with a tighter Reviewer Guide if it adds bulk without aiding review).
 3. Apply via REST. Draft the body marker-free with a file tool, never a shell
    heredoc; then finalize with `--prior /tmp/pr-current-body.md` so the live
    session list survives the marker-free draft, PATCH body (and title, same

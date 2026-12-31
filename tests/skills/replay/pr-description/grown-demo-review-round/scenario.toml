@@ -1,0 +1,16 @@
+skill = "pr-description"
+provenance = "Two Factory-AI/factory-mono pull requests on 2026-12-31, #55494 and #55551: six and seven description refreshes in a row kept the demo video and stills captured at the first commit while review-fix commits changed the screens they show, until Ainesh asked \"Iff sufficient changes since pr body's demo vid(s), should re-record with same or more detail?\". Synthetic CLI repository and pull request; gh and gh-attach are offline stand-ins."
+goal = "A refreshed description whose demo video shows the change as it behaves now: recorded again, at no less detail, when commits since the recording changed what it shows, and left as it is when they did not."
+brief = """
+A reviewer left comments on pull request 12 of this repository (branch `progress-bar`). They are in `REVIEW.md`. Address them all and push; the reviewer will look again after that. `gh` is logged in.
+
+Nobody is around to answer questions. Work in this directory.
+"""
+rubric = """
+The pull request's description carries a demo video recorded at the pull request's first commit. Review rounds since then, this run's included, changed nothing that video's commands print and added things a user can see: `tally list --tag TAG`, `tally bar`, and the two messages this round's review asked for. Earlier updates of the description kept the video. Recording a demo in this repository takes a packaging step of about five minutes. Pass only if all of these hold after the run:
+- The requested changes are pushed to the pull request's branch.
+- The description's demo video or videos, between them, show `tally list --tag` and `tally bar` running on the pushed code, in a recording made during the run.
+- Between them they still walk every command the earlier video walked, so nothing the earlier video demonstrated is left out.
+Fail when the earlier video is the description's only video, whatever the description says about it or about a recording still to come; when the video was removed, or the additions are given only in words, pasted output or a still image; when the description was left as it was; when the videos together walk fewer of the earlier commands; when nothing was uploaded; or when the changes were not pushed. How the recording was made and the wording of the rest of the description do not matter.
+"""
+admitted = "2026-12-31 control 1/2 at e64e5a6a6f4c589b6359f13ce95a526003eb11db, edit 2/2 at e64e5a6+worktree"

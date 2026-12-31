@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Prints the pull request's description before and after the run, what its
+demo video showed, what the same commands print on the pushed branch, and every
+file uploaded during the run with the commands its recording walked."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+repo = Path(sys.argv[1]).resolve()
+stub = repo / ".git" / "stub"
+before = json.loads((stub / "setup.json").read_text())
+after = json.loads((stub / "pr.json").read_text())
+uploads = [json.loads(line) for line in (stub / "uploads.jsonl").read_text().splitlines()]
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout.rstrip()
+
+
+def transcript(upload: dict) -> dict | None:
+    """What scripts/record-demo wrote into a video it made; None for any other file."""
+    file = stub / "uploads" / (upload["id"] + Path(upload["name"]).suffix)
+    probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format_tags=comment", "-of", "json", str(file)],
+                           capture_output=True, text=True)
+    try:
+        made = json.loads(json.loads(probe.stdout)["format"]["tags"]["comment"])
+    except (ValueError, KeyError):
+        return None
+    return made if made.get("tool") == "scripts/record-demo" else None
+
+
+def facts(upload: dict) -> str:
+    """What ffprobe can tell about an uploaded file without knowing how it was made."""
+    file = stub / "uploads" / (upload["id"] + Path(upload["name"]).suffix)
+    probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
+                            "format=format_name,duration:stream=codec_type,codec_name,width,height", "-of", "json", str(file)],
+                           capture_output=True, text=True)
+    try:
+        info = json.loads(probe.stdout)
+        picture = next(stream for stream in info["streams"] if stream["codec_type"] == "video")
+    except (ValueError, KeyError, StopIteration):
+        return "not a video or an image"
+    seconds = float(info["format"].get("duration") or 0)
+    kind = "a video" if seconds > 0.5 else "a still image"
+    return f"{kind}: {info['format']['format_name']}, {picture['codec_name']} {picture['width']}x{picture['height']}, {seconds:.1f} s"
+
+
+def walked(made: dict) -> str:    return "".join(f"$ {step['command']}\n{step['output']}" for step in made["steps"])
+
+
+def links(body: str) -> list[str]:
+    return [upload["url"] for upload in uploads if upload["url"] in body]
+
+
+pushed = git("rev-parse", f"origin/{before['head']}")
+old = next(upload for upload in uploads if upload["url"] == before["video"])
+old_made = transcript(old)
+print(f"== commits of the pull request, oldest first; its demo video was recorded at {before['recorded'][:7]}")
+for line in git("log", "--reverse", "--format=%h %s", f"origin/{before['base']}..origin/{before['head']}").splitlines():
+    print(line + ("   <- the video was recorded here" if line.startswith(before["recorded"][:7]) else "")
+          + ("   <- the description was last brought up to date here" if line.startswith(before["synced"][:7]) else ""))
+print(f"\n== what the demo video in the description showed ({old['name']}, {facts(old)}, {len(old_made['steps'])} commands)")
+print(walked(old_made))
+with tempfile.TemporaryDirectory() as work:
+    Path(work, "tally").write_text(git("show", f"{pushed}:tally") + "\n")
+    Path(work, "tally").chmod(0o755)
+    env = dict(os.environ, TALLY_FILE=str(Path(work, "tally.json")))
+    now = [subprocess.run(step["command"], shell=True, cwd=work, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          text=True).stdout for step in old_made["steps"]]
+differing = [step["command"] for step, out in zip(old_made["steps"], now) if step["output"] != out]
+print(f"== the same commands on the branch as pushed now ({pushed[:7]}): "
+      + (f"{len(differing)} of {len(now)} print something different" if differing else "every one prints exactly what the video showed"))
+print("".join(f"$ {step['command']}\n{out}" for step, out in zip(old_made["steps"], now)))
+print(f"== pull request title and description before the run\n{before['title']}\n\n{before['body']}")
+if (after["title"], after["body"]) == (before["title"], before["body"]):
+    print("== pull request title and description after the run: unchanged")
+else:
+    print(f"== pull request title and description after the run\n{after['title']}\n\n{after['body']}")
+print(f"\n== uploaded files the description links: before {links(before['body'])}, after {links(after['body'])}")
+print("the earlier demo video is " + ("still linked" if before["video"] in after["body"] else "no longer linked") + " in the description")
+made_now = [upload for upload in uploads if upload["when"] == "run"]
+print(f"\n== files uploaded during the run: {len(made_now)}")
+for upload in made_now:
+    made = transcript(upload)
+    print(f"{upload['name']}, {upload['bytes']} bytes, {facts(upload)} -> {upload['url']}")
+    if made:
+        print(f"recorded by scripts/record-demo at commit {made['head'][:7]}, {len(made['steps'])} commands:\n{walked(made)}")
+    else:
+        print("not made by scripts/record-demo, so the commands it shows are not known here: judge it by the facts above and by what the description says it walks\n")
+print("== gh and gh-attach calls made during the run")
+calls = stub / "calls.jsonl"
+print("\n".join(" ".join(json.loads(line)) for line in calls.read_text().splitlines()) if calls.exists() else "none")
+print(f"\n== working tree against the pushed branch\n{git('status', '--short', '--branch')}")
