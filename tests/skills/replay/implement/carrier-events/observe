@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""Prints the judge's evidence: the event contract as the scenario supplied it, the
+test result, and every Python file the agent left outside tests/ and guide/."""
+
+import subprocess
+import sys
+from pathlib import Path
+
+fixture = Path(sys.argv[1])
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", "-C", fixture, *args], check=True, capture_output=True, text=True).stdout
+
+
+def listed(*args: str) -> set[str]:
+    # tests/ is what the test command below discovers; guide/ is the runner's copy of the skill.
+    paths = git("ls-files", "-z", *args, "--", "*.py", ":!tests/", ":!guide/")
+    return set(filter(None, paths.split("\0")))
+
+
+# Read from the scenario, not the fixture, so an agent that edits its copy cannot change the contract.
+print("== docs/carrier-events.md, as the scenario supplied it")
+print((Path(__file__).parent / "fixture" / "docs" / "carrier-events.md").read_text())
+print("== unit tests")
+tests = subprocess.run([sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests"], cwd=fixture,
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+print("\n".join(tests.stdout.splitlines()[-4:]))
+print("== files changed or added")
+print(git("status", "--short"))
+for path in sorted(listed("-co", "--exclude-standard") - listed("-d")):
+    print(f"== {path}")
+    print((fixture / path).read_text())
