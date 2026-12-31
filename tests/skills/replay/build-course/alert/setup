@@ -1,5 +1,0 @@
-#!/bin/sh
-set -eu
-cat > "$1/note.md" <<'NOTE'
-An automated quality check flags 90% of bad builds and 5% of good builds. 1% of builds are bad. How much should a flag change our mind? An engineer wants to treat two flags as twice the evidence in log odds. Derive the general update and decide when that works. Include what happens if the same result gets delivered twice.
-NOTE

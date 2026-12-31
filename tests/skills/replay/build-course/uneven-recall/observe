@@ -1,8 +1,36 @@
 #!/usr/bin/env python3
-"""Observe student-facing work, independently of chosen filenames."""
+"""Prints what setup gave the agent and every file the agent changed or added."""
+
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
-root = Path(sys.argv[1])
-for path in sorted(root.rglob("*")):
-    if path.is_file() and path.suffix.lower() in {".md",".markdown",".html",".txt",".mdx"} and path != root / "note.md" and not path.is_symlink():
-        print(path.read_text())
+
+
+def files(root: Path) -> dict[str, Path]:
+    """Files under root by relative path. Hidden names are the agent's bookkeeping, not its work."""
+    paths = (path for path in sorted(root.rglob("*")) if path.is_symlink() or path.is_file())
+    return {str(path.relative_to(root)): path for path in paths
+            if not any(part.startswith(".") for part in path.relative_to(root).parts)}
+
+
+def shown(path: Path) -> str:
+    if path.is_symlink():
+        return "(a link, not followed)"
+    data = path.read_bytes()
+    try:
+        return data.decode()
+    except UnicodeDecodeError:
+        return f"(not text, {len(data)} bytes)"
+
+
+fixture = Path(sys.argv[1])
+with tempfile.TemporaryDirectory() as blank:
+    subprocess.run([Path(__file__).parent / "setup", blank], check=True)
+    given = {name: path.read_bytes() for name, path in files(Path(blank)).items()}
+left = {name: path for name, path in files(fixture).items()
+        if path.is_symlink() or given.get(name) != path.read_bytes()}
+for name, data in given.items():
+    print(f"== given to the agent: {name}\n{data.decode()}")
+for name, path in left.items():
+    print(f"== left by the agent: {name}\n{shown(path)}")
