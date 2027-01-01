@@ -45,7 +45,10 @@ table binds skills to moments.
 The agent meets the skill only in its skill list and AGENTS.md, and decides
 from those whether to load it. The evidence of every run ends with the skills
 the agent activated and the subagents it spawned, so a rubric can grade a load
-or a delegation. AGENTS.md is always ambient, so its brief never names {guide}:
+or a delegation. A load can finish before the first non-skill tool (before-work),
+overlap that call (overlap), or start after its result (late). Script is a wrapper:
+its nested calls count. Incomplete transcripts are run errors, not missed loads.
+AGENTS.md is always ambient, so its brief never names {guide}:
 the run's HOME holds the arm's AGENTS.md the same way. A separate judge sees only the goal, the rubric,
 what `observe` printed and the run's final message, blind to the arm. Reports
 carry each run's verdict, its observed action and the guide lines it found
@@ -108,7 +111,6 @@ ARGUMENT_LIMIT = 131_072
 EVIDENCE_LIMIT = 100_000
 AGENTS = "AGENTS.md"
 UNCLEAR = "Unclear instructions"
-ACTIVATED = re.compile(r'Skill "([^"]+)" is now active')
 # Resolved before a fixture's bin/ joins PATH, so a stub there never replaces the harness's own droid.
 DROID = shutil.which("droid") or sys.exit("droid is not on PATH")
 # The HOME every replay home links to. Read once, so the MCP servers switched off are the linked home's.
@@ -155,21 +157,21 @@ def git(repo: Path, *args: str) -> str:
 
 
 def droid(prompt: str, cwd: Path, timeout: int, *flags: str,
-          env: dict[str, str] | None = None) -> tuple[str, bool, list[str], str | None]:
-    """The final message of one `droid exec` session, whether it finished, the
-    skills it activated, in order, and its session id. A prompt that cannot be
-    one argument is never started, so its run fails and the others go on."""
+          env: dict[str, str] | None = None) -> tuple[str, bool, str | None]:
+    """The final message of one `droid exec` session, whether it finished,
+    and its session id. A prompt that cannot be one argument is never started,
+    so its run fails and the others go on."""
     size = len(prompt.encode()) + 1
     if "\0" in prompt or size > ARGUMENT_LIMIT:
         problem = ("holds a NUL byte" if "\0" in prompt else
                    f"is {size} bytes with its terminator; one argument holds at most {ARGUMENT_LIMIT}")
-        return f"droid exec not started: the prompt {problem}", False, [], None
+        return f"droid exec not started: the prompt {problem}", False, None
     try:
         out = subprocess.run([DROID, "exec", "-o", "stream-json", *flags, prompt], cwd=cwd, env=env,
                              capture_output=True, text=True, timeout=timeout, check=False)
     except subprocess.TimeoutExpired:
-        return f"droid exec timed out after {timeout}s", False, [], None
-    final, activated, session = None, [], None
+        return f"droid exec timed out after {timeout}s", False, None
+    final, session = None, None
     for line in out.stdout.splitlines():
         try:
             event = json.loads(line)
@@ -177,27 +179,75 @@ def droid(prompt: str, cwd: Path, timeout: int, *flags: str,
             continue
         if event.get("type") == "system":
             session = event.get("session_id")
-        elif event.get("type") == "tool_result":
-            activated += [name for name in ACTIVATED.findall(str(event.get("value", ""))) if name not in activated]
         elif event.get("type") == "completion":
             final = event.get("finalText")
     if not isinstance(final, str):
-        return f"droid exec failed ({out.returncode}): {(out.stderr or out.stdout)[-300:]}", False, activated, session
-    return final, out.returncode == 0, activated, session
+        return f"droid exec failed ({out.returncode}): {(out.stderr or out.stdout)[-300:]}", False, session
+    return final, out.returncode == 0, session
 
 
-def spawned(home: Path, session: str | None) -> list[str]:
-    """The subagent types a session's Task calls named, in order. Only the
-    transcript has them: the stream shows a Task made inside a Script as the
-    Script call alone."""
+def actions(home: Path, session: str | None) -> tuple[dict[str, str], list[str]]:
+    """Read the last turn's successful activations and Task calls in start order.
+    Script can wrap, reorder or omit output. Only the transcript pairs each
+    nested call with its own result."""
+    if not session:
+        raise ValueError("no agent session id")
+    transcript, = (home / ".factory/sessions").glob(f"*/{session}.jsonl")
+    calls: dict[str, tuple[int, str | None]] = {}
+    results: dict[str, int] = {}
     seats = []
-    for transcript in (home / ".factory" / "sessions").glob(f"*/{session}.jsonl") if session else ():
-        for line in transcript.read_text().splitlines():
-            content = (json.loads(line).get("message") or {}).get("content")
+    first_work = None
+    complete = False
+    index = 0
+    with transcript.open() as lines:
+        for line in lines:
+            event = json.loads(line)
+            if event["type"] == "agent_turn_outcome":
+                complete = event["reason"] == "completed"
+            if event["type"] != "message":
+                continue
+            if complete:
+                calls.clear()
+                results.clear()
+                seats.clear()
+                first_work = None
+                complete = False
+            content = event["message"]["content"]
             for block in content if isinstance(content, list) else ():
-                if block.get("type") == "tool_use" and block.get("name") == "Task":
-                    seats.append(str(block.get("input", {}).get("subagent_type")))
-    return seats
+                index += 1
+                if block["type"] == "tool_use":
+                    key, tool = block["id"], block["name"]
+                    if key in calls:
+                        raise ValueError("duplicate tool call")
+                    if tool == "Task":
+                        seats.append(block["input"]["subagent_type"])
+                    calls[key] = (index, block["input"]["skill"] if tool == "Skill" else None)
+                    if first_work is None and tool not in ("Script", "Skill"):
+                        first_work = key
+                elif block["type"] == "tool_result":
+                    key = block["tool_use_id"]
+                    if key not in calls or key in results:
+                        raise ValueError("unmatched tool result")
+                    start, name = calls[key]
+                    if name and block.get("is_error"):
+                        calls[key] = (start, None)
+                    elif name and not block["content"].startswith(f'Skill "{name}" is now active.'):
+                        raise ValueError(f"unconfirmed activation of {name}")
+                    results[key] = index
+    if not complete:
+        raise ValueError("no completed agent turn")
+    if calls.keys() != results.keys():
+        raise ValueError("missing tool result")
+    skills = {}
+    for key, (start, name) in calls.items():
+        if name is None:
+            continue
+        if first_work is None or results[key] < calls[first_work][0]:
+            timing = "before-work"
+        else:
+            timing = "overlap" if start < results[first_work] else "late"
+        skills.setdefault(name, timing)
+    return skills, seats
 
 
 @cache
@@ -359,9 +409,9 @@ def replay(repo: Path, scenario: Path, config: dict[str, str], arm: str, control
         settings.write_text(json.dumps({"disabledSkills": hidden}))
         brief = config["brief"].replace("{guide}", str(fixture / "guide" / "SKILL.md")) + FOOTER
         # A fixture's bin/ stubs the tools it has no network for, such as gh.
-        final, finished, activated, session = droid(brief, fixture, AGENT_TIMEOUT, "--auto", "high",
-                                                    "--cwd", str(fixture), "--settings", str(settings),
-                                                    *(["-m", model] if model else []), env=agent_env)
+        final, finished, session = droid(brief, fixture, AGENT_TIMEOUT, "--auto", "high",
+                                         "--cwd", str(fixture), "--settings", str(settings),
+                                         *(["-m", model] if model else []), env=agent_env)
         if not finished:
             return Verdict(arm, run, None, final, "")
         obs = subprocess.run([str(scenario / "observe"), str(fixture)], cwd=scenario, env=env,
@@ -379,8 +429,12 @@ def replay(repo: Path, scenario: Path, config: dict[str, str], arm: str, control
             evidence = obs.stdout.decode()
         except UnicodeDecodeError:
             return Verdict(arm, run, None, "observe printed bytes that are not UTF-8", "")
-        evidence += f"\nSkills the agent activated: {', '.join(activated) or 'none'}\n"
-        seats = spawned(Path(agent_env["HOME"]), session)
+        try:
+            skills, seats = actions(Path(agent_env["HOME"]), session)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+            return Verdict(arm, run, None, f"incomplete transcript: {error}", "")
+        activated = ", ".join(f"{name} ({timing})" for name, timing in skills.items())
+        evidence += f"\nSkills the agent activated: {activated or 'none'}\n"
         evidence += f"Subagents the agent spawned: {', '.join(seats) or 'none'}\n"
         # The unclear lines quote the guide, which would tell the judge the arm.
         report, _, unclear = final.partition(UNCLEAR)
