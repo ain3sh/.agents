@@ -1,6 +1,6 @@
 ---
 name: stageshow
-description: Build faux product UI in React (stills, bento grids, scripted cursor demos) and film it to check. Use for a mocked app screen, a product walkthrough animation, or a marketing hero or feature-card illustration.
+description: Build and film faux React UI for mock screens, bento grids, cursor demos, product walkthroughs, or marketing hero and feature-card art. Not for shipping product UI or recording a live app.
 ---
 
 # Stageshow

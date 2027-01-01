@@ -1,6 +1,6 @@
 ---
 name: create-ios-apps
-description: Scaffold and build iOS/macOS apps from the terminal. Generates Xcode projects via XcodeGen, installs Makefile-based build/test/run tooling, and auto-resolves iOS simulators. Use when creating a new iOS or macOS app, adopting an existing Xcode project for CLI builds, or when the user needs to build, test, or run an Xcode project.
+description: Scaffold iOS/macOS apps from the terminal, adopt an existing Xcode project for CLI builds, or build, test, and run it with Make, XcodeGen, and simulator discovery. Not for app UI edits.
 ---
 
 # Create iOS Apps

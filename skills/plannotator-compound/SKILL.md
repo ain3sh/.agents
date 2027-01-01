@@ -2,10 +2,9 @@
 name: plannotator-compound
 disable-model-invocation: true
 description: >
-  Analyze a user's Plannotator plan archive to extract denial patterns, feedback
-  taxonomy, evolution over time, and actionable prompt improvements — then produce
-  a polished HTML dashboard report. Falls back to Claude Code ExitPlanMode denial
-  reasons when Plannotator data is unavailable.
+  Analyze archived Plannotator feedback or Claude Code ExitPlanMode denials.
+  Chart rejection patterns and prompt improvements in an HTML dashboard.
+  Not for reviewing a single plan.
 ---
 
 # Compound Planning Analysis

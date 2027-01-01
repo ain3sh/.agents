@@ -2,10 +2,9 @@
 name: plannotator-visual-explainer
 disable-model-invocation: true
 description: >
-  Generate self-contained HTML visualizations with Plannotator theming. Use for implementation
-  plans, PR explainers, architecture diagrams, data tables, slide decks, and any visual
-  explanation of technical concepts. Plans and PR explainers follow Plannotator's prescriptive
-  approach; all other visual content delegates to nicobailon/visual-explainer.
+  Render self-contained HTML plans, PR explainers, diagrams, data tables,
+  or slides in Plannotator's theme. Delegate visuals other than plans
+  and PR explainers to visual-explainer.
 ---
 
 # Plannotator Visual Explainer

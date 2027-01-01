@@ -1,6 +1,6 @@
 ---
 name: ml-training
-description: "LLM fine-tuning and alignment -- LoRA/QLoRA with PEFT, RLHF/DPO/GRPO with TRL, YAML-driven training with Axolotl. Use when fine-tuning language models, doing parameter-efficient training, preference alignment, reinforcement learning from human feedback, or configuring distributed training."
+description: "Fine-tune or align LLMs with LoRA/QLoRA and PEFT, RLHF/DPO/GRPO and TRL, or Axolotl YAML. Use for preference alignment and distributed training, not evaluation-only work."
 disable-model-invocation: true
 ---
 

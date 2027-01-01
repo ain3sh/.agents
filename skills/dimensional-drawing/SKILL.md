@@ -1,6 +1,6 @@
 ---
 name: dimensional-drawing
-description: "Draw a UI component or physical product as an Apple-style monochrome dimensional spec sheet with variable-coded dimensions, optionally animated into a short MP4. Use for anatomy, spec sheet, redline, or dimensional drawing requests."
+description: "Draw UI or product anatomy, redlines, or dimensional specs as monochrome sheets with variable-coded measurements and optional MP4. Not for unannotated mockups."
 ---
 
 **Draw one subject the way Apple's accessory dimensional drawings do** (developer.apple.com/accessories/dimensional-drawings): everything on one sheet, notes top-left, views spread across the sheet with smaller detail views, tables beside the views that use them; every dimension a variable code, no copy, no color, no brand. Output is one self-contained HTML file, and on request a ~10 s MP4 of the sheet drawing itself.

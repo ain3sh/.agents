@@ -1,6 +1,6 @@
 ---
 name: ml-evaluation
-description: "ML model evaluation and experiment tracking -- LLM benchmarking with lm-evaluation-harness (MMLU, GSM8K, HumanEval, 60+ tasks), experiment tracking and hyperparameter sweeps with Weights & Biases. Use when benchmarking models, comparing training runs, tracking experiments, or reporting evaluation results."
+description: "Benchmark LLMs with lm-evaluation-harness; track experiments and sweeps in Weights & Biases, compare runs, or report results. Not for configuring fine-tuning."
 disable-model-invocation: true
 ---
 

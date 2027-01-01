@@ -1,6 +1,6 @@
 ---
 name: unassume
-description: "Use when UI or UX feels off, or an ask to improve or rethink an interaction comes with no spec: count what it costs the user, name the assumption behind the cost, build the smallest version without it."
+description: "Rethink one awkward UI interaction with no prescribed fix. Count the user's cost, name the assumption causing it, and build the smallest version without it. Not for whole-surface UX reviews."
 ---
 
 # Unassume

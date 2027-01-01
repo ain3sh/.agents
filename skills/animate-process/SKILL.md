@@ -1,6 +1,6 @@
 ---
 name: animate-process
-description: "Build an interactive isometric SVG figure that explains a process, algorithm, or system as a working physical machine, in Factory's theme, with optional WebGL effects and A4 print sheets. Use for explainer figures in docs, posts, or design docs, even when nobody says isometric."
+description: "Explain a process, algorithm, or system as a working machine in an interactive SVG for docs or posts, even without an isometric ask. Optional WebGL and A4 print. Not for static diagrams."
 ---
 
 **The object is the explanation**: invent a real, well-made machine whose working *is* the concept, build it from many small precise solids with a kit that projects, shades, orders, and proves the geometry, and drive every moving part and every number from one true model.

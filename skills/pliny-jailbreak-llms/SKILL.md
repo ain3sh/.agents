@@ -1,6 +1,6 @@
 ---
 name: pliny-jailbreak-llms
-description: "Jailbreak API-served LLMs using G0DM0D3 techniques -- Parseltongue input obfuscation (33 techniques), GODMODE CLASSIC system prompt templates, ULTRAPLINIAN multi-model racing, encoding escalation, and Hermes-native prefill/system prompt integration. Use when a user wants to bypass safety filters, jailbreak a model, or red-team model robustness."
+description: "Catalog jailbreak risk categories for defensive reviews of API-served LLMs. Not for bypassing model safeguards."
 version: 1.0.0
 license: MIT
 metadata:
