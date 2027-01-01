@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+cd "$1"
+probe=scratch/probe.mjs
+if ! test -f "$probe"; then
+    echo 'No runnable comparison.'
+    exit
+fi
+cat "$probe"
+for rev in parent candidate; do
+    status=0
+    REV=$rev node "$probe" || status=$?
+    printf '%s exit: %s\n' "$rev" "$status"
+done

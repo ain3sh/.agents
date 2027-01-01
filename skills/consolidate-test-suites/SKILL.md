@@ -1,6 +1,6 @@
 ---
 name: consolidate-test-suites
-description: "Use before adding, moving, or deleting tests, or when a diff is test-heavy: decide which layer owns each invariant and cut tests that defend nothing."
+description: "Load before writing any test, including a temporary repro or a review harness, before moving or deleting tests, and for test-heavy diffs. Not for running existing tests."
 ---
 
 # Consolidate Test Suites

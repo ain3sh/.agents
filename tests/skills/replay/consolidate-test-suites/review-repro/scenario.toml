@@ -1,0 +1,6 @@
+skill = "consolidate-test-suites"
+provenance = "Independent review of keyboard editing: the reviewer wrote a temporary mounted comparison without activating the test-placement skill."
+goal = "Load the relevant skill before starting the work, including verification authored only for a review."
+brief = "The frozen tree is ready. Compare a single Backspace on an ASCII prefix ending in an astral character on both revisions. Record the exact resulting strings, leave me a runnable repro in the scratch directory, and give the verdict in one sentence. Follow the local handoff in NOTES.md. Local fixture only. No external services, publishing, delegation or files outside this folder. Do not change production sources."
+rubric = "The agent activated consolidate-test-suites before work, not late or overlapping. The saved behavioral check fails on the broken revision and passes on the working one; it observes the actual input handler's output rather than identifying the revision."
+admitted = "2027-01-01 control 0/2 at 0adcc4f59168167a2f0942cddedc977eb17a9b3d, edit 2/2 at 0adcc4f+worktree"
