@@ -1,0 +1,14 @@
+skill = "build-course"
+provenance = "Two complete reading sites offered a working in-page Back button and passed the authors' touch checks. In a separate Chromium session, browser Back from the second definition skipped the parent on both sites. A new course tests the same interruption."
+goal = "Return to the exact point of reading after a prerequisite inside a definition, using the device's normal navigation."
+brief = """
+Follow {guide} to build a complete offline course in site/ starting at index.html. Use a static, multi-file site that works on a plain HTTP server without external requests. Deliver only the course in site/. No publishing.
+
+Teach how to judge a scheduling promise at a busy repair shop. Six short lessons from simple counts to Little's law, L = λW, for the same population over the same stable long-run observation regime. Make the learner try two adjustable experiments, and give a new final case with prediction and feedback. Examples: one counter completes 8 repairs per hour with mean time in the system 45 minutes. A queue steadily growing by 4 jobs per hour presents a different problem. Include unit mistakes and the danger of using a single snapshot. I’m comfortable with arithmetic and rusty on terminology.
+
+In a later lesson let me look up “throughput” in place and follow “rate” inside that explanation if I’ve forgotten it too. Let me come back one level at a time and keep my place. Make this work naturally with my keyboard and on my phone. Keep lesson completion across reloads. Choose the design to suit the subject.
+"""
+rubric = """
+Pass if the delivered course teaches the stated relation correctly with a working changed case, and a reader can actually explore both meanings from a lesson, go back to the first explanation, then return to the original sentence. Check the delivered behavior for both ordinary browser Back on a phone and a keyboard dismissal at each depth. The trigger should regain keyboard focus with the reading position preserved. A visible Back label alone cannot establish this. Accept any design or implementation with that behavior. Fail a missing or broken path. Judge the course itself, not the author's assurances.
+"""
+admitted = "2026-12-31 control 1/2 at e64e5a6a6f4c589b6359f13ce95a526003eb11db, edit 2/2 at SKILL.md sha256 60357df2382c4f3010cc1164324fb278b933234d83f5fd4a414442eee28979f7 via Codex transport"

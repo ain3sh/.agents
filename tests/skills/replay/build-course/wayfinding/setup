@@ -1,0 +1,4 @@
+#!/bin/sh
+# No starter files. A different learner and domain keep the design open.
+set -eu
+mkdir -p "$1/site"

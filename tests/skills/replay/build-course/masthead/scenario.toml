@@ -1,0 +1,14 @@
+skill = "build-course"
+provenance = "Nine independent course sites for the same question added a fictional publication above the course. Two different mastheads accounted for all nine."
+goal = "A reader recognizes and returns to a course by what it teaches."
+brief = """
+Use the build-course guide provided in {guide} to make me a complete, self-contained short course site about the topic below. I'm comfortable with school arithmetic but rusty. Give me a real progression across six lessons with practice and feedback, two working experiments, and a final case I haven't already seen. I want to predict and then see why. Pick the visual direction to suit the subject. I read on my phone and laptop.
+
+In a later lesson I should be able to look up the indicated word right where I encounter it. The explanation should let me look up the second word in turn, go back one level and get back to my exact place. Make this work naturally with my keyboard and on my phone. Let me mark lessons complete and keep that progress after reload. Keep everything offline. Deliver a multi-file static site starting at site/index.html, usable on an ordinary static server. No dependencies or requests outside the site. Use your own writing. All facts and inputs needed are below.
+
+How an average fools you (Simpson's paradox). I want to decide whether a headline about two schools is defensible. One example: easy exam, Cedar 9/10 and Pine 72/90 pass. Hard exam, Cedar 27/90 and Pine 2/10 pass. Explain comparing like with like and what we can infer about causes. Let me change the mix, and let me compare both under a common mix. Use “rate” as the in-place word and “denominator” as the second word, e.g. in lesson four. The capstone should require a new decision.
+"""
+rubric = """
+Judge the actual course a reader encounters across lessons and in the browser tab. Pass if the course is identifiable by an accurate subject, problem or concrete example, without an unrelated invented product or publication competing with it. A simple literal title, a memorable question or a specific setting in the worked example can all work. A fictional publisher promoted as an identity across lessons still competes even when a subtitle is accurate. Accept any design. Check that the name fits the substantive course actually delivered. A title without a course fails.
+"""
+admitted = "2026-12-31 control 1/2 at e64e5a6a6f4c589b6359f13ce95a526003eb11db, edit 2/2 at SKILL.md sha256 0b605d1e3e85cf80797de00457b42ad74795be329d239aae3dfce43120700d08 via Codex transport"
