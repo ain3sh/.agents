@@ -191,7 +191,7 @@ Each skill covers a specific topic:
 
 ```
 skills/
-├── api-design/
+├── code-design/
 │   └── SKILL.md
 ├── error-handling/
 │   └── SKILL.md
