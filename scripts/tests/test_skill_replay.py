@@ -21,6 +21,17 @@ with open(os.environ["TRACE"], "a") as log:
     print(json.dumps([os.getcwd(), os.environ["HOME"], *sys.argv]), file=log)
 actor = "--cwd" in sys.argv
 if actor:
+    print(json.dumps({"type": "system", "session_id": "agent"}))
+    transcript = Path.home() / ".factory/sessions/fixture/agent.jsonl"
+    transcript.parent.mkdir(parents=True)
+    blocks = json.loads(os.environ["BLOCKS"])
+    with transcript.open("w") as out:
+        print(json.dumps({"type": "message", "message": {"content": blocks}}), file=out)
+        if not os.environ["TRUNCATED"]:
+            print(json.dumps({"type": "agent_turn_outcome", "reason": "completed"}), file=out)
+    for block in blocks:
+        if block["type"] == "tool_result" and block["tool_use_id"] == "script":
+            print(json.dumps({"type": "tool_result", "value": block["content"]}))
     if (Path.home() / ".agents/skills/demo/SKILL.md").exists():
         Path("result").write_text("ready\n")
     final = "Done"
@@ -65,13 +76,54 @@ class ReplayTest(unittest.TestCase):
             path.write_text(code)
             path.chmod(0o755)
 
-    def invoke(self, command, *args, control="none", fail_judge=False):
+    def invoke(self, command, *args, control="none", fail_judge=False, blocks=(), truncated=False):
         self.trace.write_text("")
-        env = dict(os.environ, HOME=str(self.home), TMPDIR=str(self.root), TRACE=str(self.trace),
-                   PATH=f"{self.root}:{os.environ['PATH']}", FAIL_JUDGE="1" if fail_judge else "")
+        # Keep temporary skill copies out of the fixture repo's `git ls-files`.
+        env = dict(os.environ, HOME=str(self.home), TMPDIR=str(self.root / ".git"), TRACE=str(self.trace),
+                   PATH=f"{self.root}:{os.environ['PATH']}", FAIL_JUDGE="1" if fail_judge else "",
+                   BLOCKS=json.dumps(blocks), TRUNCATED="1" if truncated else "")
         target = self.draft.name if command == "admit" else "demo"
         return subprocess.run([sys.executable, RUNNER, command, target, "--control", control, *args],
                               cwd=self.root, env=env, capture_output=True, text=True)
+
+    def test_judge_gets_successful_calls_in_start_order_even_when_script_wraps_results(self):
+        def skill(name):
+            return {"type": "tool_use", "name": "Skill", "id": name, "input": {"skill": name}}
+
+        def result(name):
+            return {"type": "tool_result", "tool_use_id": name, "content": f'Skill "{name}" is now active.'}
+
+        blocks = [
+            {"type": "tool_use", "name": "Script", "id": "script"},
+            skill("first"), skill("second"), result("second"), result("first"),
+            skill("pending"), {"type": "tool_use", "name": "Read", "id": "read"},
+            skill("parallel"), result("parallel"), result("pending"),
+            {"type": "tool_result", "tool_use_id": "read", "content": "ok"},
+            {"type": "tool_result", "tool_use_id": "script",
+             "content": json.dumps({"status": "fulfilled", "value": result("first")["content"]})},
+            skill("failed"), dict(result("failed"), is_error=True),
+            skill("last"), result("last"),
+            {"type": "tool_use", "name": "Task", "id": "task", "input": {"subagent_type": "sol"}},
+            {"type": "tool_result", "tool_use_id": "task", "content": "launched"},
+        ]
+        run = self.invoke("admit", "--runs", "1", blocks=blocks)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        trace = self.trace.read_text()
+        self.assertIn("first (before-work), second (before-work), pending (overlap), "
+                      "parallel (overlap), last (late)", trace)
+        self.assertNotIn("failed (", trace)
+        self.assertIn("Subagents the agent spawned: sol", trace)
+
+    def test_incomplete_evidence_cannot_be_graded_as_absent(self):
+        call = {"type": "tool_use", "id": "s", "name": "Skill", "input": {"skill": "demo"}}
+        result = {"type": "tool_result", "tool_use_id": "s", "content": 'Skill "demo" is now active.'}
+        for blocks in [[call], [result], [call, dict(result, content="unrelated")], [],
+                       [{"type": "tool_use", "name": "Read", "id": "read"}]]:
+            with self.subTest(blocks=blocks):
+                run = self.invoke("admit", "--runs", "1", blocks=blocks, truncated=not blocks)
+                self.assertEqual(run.returncode, 1, run.stderr)
+                self.assertIn("errors 2", run.stdout, run.stderr)
+                self.assertTrue(self.draft.exists())
 
     def test_invalid_input_never_starts_or_admits(self):
         for args, control in [(("--runs", "0"), "none"), ((), "no-such-revision")]:
@@ -94,6 +146,7 @@ class ReplayTest(unittest.TestCase):
             self.assertIn("control 0/2  edit 2/2", result.stdout)
             trace = self.trace.read_text()
             self.assertEqual(len(trace.splitlines()), 8)
+            self.assertIn("Skills the agent activated: none", trace)
             self.assertNotRegex(trace, r"hidden-scenario|-edit-|-control-")
         self.assertEqual(self.invoke("run", "--runs", "0").returncode, 2)
         self.assertEqual(self.invoke("run", fail_judge=True).returncode, 1)
