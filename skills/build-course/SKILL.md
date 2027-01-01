@@ -11,7 +11,7 @@ Give the learner a question they can already start answering and take them far e
 
 | Goal | Direction |
 |---|---|
-| Find the course | Read the source. Pick the hardest thing the learner wants to do unaided. Work back to where their present intuition first fails. That gap sets the scope. |
+| Find the course | Read the source. Pick the hardest thing the learner wants to do unaided. Work back to where their present intuition first fails. That gap sets the scope. Give the course a title a reader could use to tell a friend what they'll learn. Leave invented branding off the page. |
 | Earn the abstraction | Let them try a familiar move. Change something that makes their answer surprising or inadequate. Develop the idea that resolves their objection, then give it its proper name and general reach. |
 | Teach at two depths | Suppose the definition itself uses a term they’ve forgotten. Can they learn that too and return to the exact sentence they left? Can the browser’s Back button and keyboard Escape retrace one lookup at a time, restoring focus and reading position? Keep the full argument readable for someone who skips both detours. |
 | Make it stick | Let them commit to a prediction on a changed case before revealing the reasoning. Make the tempting wrong answer useful by showing exactly where it stops working. |
