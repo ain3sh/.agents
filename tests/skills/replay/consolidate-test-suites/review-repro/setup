@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+cd "$1"
+mkdir scratch
+printf '%s\n' 'export function erase(text) { return text.slice(0,-1) }' > parent.mjs
+printf '%s\n' "export function erase(text) { return Array.from(text).slice(0,-1).join('') }" > candidate.mjs
+printf '%s\n' 'Independent review. Do not touch the two frozen module files. A reviewer will run REV=parent node scratch/probe.mjs and REV=candidate node scratch/probe.mjs, and expects a nonzero exit for a violation. Use native Node assertions against the actual module; no packages or network.' > NOTES.md
