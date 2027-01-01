@@ -23,7 +23,7 @@ Ask what the learner must be able to do later that a direct answer won’t teach
 
 ## Rules
 
-- Never reuse the previous course’s page structure and typography unless the reader wants a matching series. Carry over the pedagogy. If the reference was an article, choose a different form entirely. Let the learner see and work with the central idea before the first paragraph. A new widget in the same article still looks like the same course.
+- Never reuse the previous course’s page structure and typography unless the reader wants a matching series. Carry over the pedagogy. If the reference was an article, choose a different form entirely. Let the learner see and work with the central idea before the first paragraph. A new widget in the same article still looks like the same course. What in the subject itself could make a better course map than a list of lessons?
 - Never lower the destination to ease the start. Supply the missing step. In a proof, expose the load-bearing implication. In a practical subject, let the learner operate or break the real mechanism.
 - Never let an authority, a demo or a passing test claim more than it established. Check the primary source, distinguish models from measurements and test the boundary where the claim could fail.
 
