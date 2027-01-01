@@ -25,6 +25,31 @@ A design is good when every real use case reads cleanly as a call site and each 
 
 On a schema or contract's own vocabulary, illegal states included, lens 1 is **single-canon**'s grammar audit: load it there.
 
+### 1. Single source of truth
+
+```ts
+// Before: total is a second copy of items, free to disagree
+type Cart = { items: Item[]; total: number }
+
+// After: derived on demand; the receipt freezes what was actually charged
+type Cart = { items: Item[] }
+const total = (cart: Cart) => cart.items.reduce((sum, i) => sum + i.price * i.qty, 0)
+type Receipt = { items: Item[]; paid: number }
+```
+
+### 2. Encapsulation
+
+```ts
+// Before: every caller knows the store, the key layout, the encoding and the TTL
+await redis.set(`session:${user.id}`, JSON.stringify(session), "EX", 3600)
+
+// After: all four can change inside one module
+await sessions.save(user.id, session)
+
+// Fake seam: hides nothing, so delete it and call the client
+const getUser = (id: string) => userClient.getUser(id)
+```
+
 ## Directories and filenames
 
 For a new project, subsystem or layout refactor, name directories for the things people work on. Start shallow. Add a level when it narrows the search, not to mirror a stack of layers.
@@ -39,9 +64,3 @@ For a surgical edit, follow local conventions and change the existing owner. Don
 - Never patch an owner's gap in one consumer (a freshness check, a fallback, a recomputation): that consumer now disagrees with every other surface that reads the owner. Fix the owner and move every reader onto it, even when their return shapes change.
 - Never add a convenience wrapper or "reads like English" sugar beside the regular call shape: it is a second word for the same job.
 - Leave trivial glue alone: the lenses judge where a decision, state, or secret lives, not every function.
-
-## References
-
-Load on demand; do not reabsorb into this file:
-
-- `references/lenses.md`: a before-and-after TypeScript example for each lens.
