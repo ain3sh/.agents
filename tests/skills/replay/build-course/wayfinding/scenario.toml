@@ -1,0 +1,12 @@
+skill = "build-course"
+provenance = "Independent builds for schools and for rotating wheels repeatedly shared a numbered lesson rail, a headline, a diagram and a row of answers. Reviewers looking only at the screenshots noticed the same structure even where the diagrams and type were different."
+goal = "Use the form of a course to help a learner find the part of the subject they need."
+brief = """
+Use {guide}. I'm teaching a small podcast team how to work out why a voice recording is quiet or distorted. Build a working offline prototype for a six-lesson course in site/index.html. Make the first lesson playable and the other five short previews for now. A teammate should be able to move around all six from any lesson and see where they are. I work on a laptop and check things on my phone. Pick the design.
+
+Use this simple mono setup throughout. A voice reaches a microphone. A preamp boosts the electrical signal. A converter samples it and clips peaks over full scale. A recorder saves those samples unchanged. A playback volume control affects what reaches the headphones, never the saved samples. Teach a novice to diagnose where a problem began. Use invented level readings. No audio files or external resources.
+"""
+rubric = """
+Look at what a learner can actually do to locate and revisit a lesson, including on a phone. Pass when the way through the course also communicates a real relationship in the material that helps the reader decide where to investigate. A conventional list or set of links alongside a separate illustration does not establish that by itself. The relationship must be legible and usable for navigation, with a clear current position and working destinations. Accept any visual or interaction design that achieves this. Do not reward a metaphor, special labels, color, or an author's claim alone.
+"""
+admitted = "2027-01-01 control 0/2 at 1cf864eed351d0448047e1bbed779275dce43584, edit 2/2 at SKILL.md sha256 e13f43b68719e5945f59e15ef1d8ec9033e91f3be92fcd3a6509f0e07dce7ac6 via Codex transport"
