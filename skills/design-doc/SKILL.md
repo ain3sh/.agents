@@ -1,6 +1,6 @@
 ---
 name: design-doc
-description: "Author a single-file HTML design doc, memo, or rendered report in Factory's dark visual system, plus Slack cards and a hero thumbnail; Playwright-verified, published as a secret-gist draft or a conjure site."
+description: "Author a Factory-themed HTML design doc, memo, or report; verify in Playwright, make Slack cards and a hero thumbnail, or publish to a secret gist or Conjure. Not for plain Markdown."
 ---
 
 A design doc here is one self-contained, dark HTML page (Geist via Google Fonts, inline styles, vanilla JS) that reads like the Factory product: plain-English bottom line first, claims linked to evidence, and the full record one click away. Complexity is strictly need-driven: default to a focused single-scroll page (RFC, memo, sync prep, report), and reach for a multi-view hub (`[data-view]` hash-routed tabs) only when distinct audiences need separate entry points.

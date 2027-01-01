@@ -1,6 +1,6 @@
 ---
 name: lolbin-audit
-description: "Audit projects, containers, sudoers/IaC, and shell-out call sites for dangerous Living-Off-the-Land binary exposure using GTFOBins data. Use when asked about GTFOBins, LOLBins, post-foothold blast radius, privilege escalation, SUID/capability risks, sudo allowlists, container hardening, or security auto-testing of Unix/Linux projects."
+description: "Audit Unix/Linux projects, containers, sudoers/IaC, and shell-outs for LOLBin exposure. Review GTFOBins references, SUID, capabilities, and sudo allowlists for defensive hardening only."
 disable-model-invocation: true
 ---
 

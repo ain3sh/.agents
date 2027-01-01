@@ -1,6 +1,6 @@
 ---
 name: typst
-description: "Typst document creation and package development. Use when: (1) Working with .typ files, (2) User mentions typst, typst.toml, or typst-cli, (3) Creating or using Typst packages, (4) Developing document templates, (5) Converting Markdown/LaTeX to Typst"
+description: "Author Typst docs or templates, work with .typ or typst.toml, use typst-cli or Typst packages, or convert Markdown/LaTeX to Typst. Not for editing those input formats alone."
 disable-model-invocation: true
 ---
 

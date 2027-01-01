@@ -1,6 +1,6 @@
 ---
 name: paper2code
-description: "Converts an arxiv paper into a minimal, citation-anchored Python implementation. Trigger when user runs /paper2code with an arxiv URL or paper ID, says \"implement this paper\", or pastes an arxiv link asking for implementation. Flags all ambiguities honestly. Never invents implementation details not stated in the paper."
+description: "Turn an arXiv URL or ID into minimal, citation-backed Python when asked to implement the paper or run /paper2code. Flag unspecified details; don't invent them. Not for summaries."
 disable-model-invocation: true
 ---
 

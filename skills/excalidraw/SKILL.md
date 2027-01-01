@@ -1,6 +1,6 @@
 ---
 name: excalidraw
-description: "Create Excalidraw diagrams in two registers: clean technical (default, for architecture/sequence/flow diagrams) or hand-drawn conceptual (opt-in, for brainstorms/sketches). .excalidraw files render to PNG via excalirender or open at excalidraw.com."
+description: "Create Excalidraw architecture, sequence, or flow diagrams; use a hand-drawn style for brainstorms or sketches on request. Render .excalidraw files to PNG. Not for other formats."
 disable-model-invocation: true
 ---
 

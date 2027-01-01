@@ -1,6 +1,6 @@
 ---
 name: cli-creator
-description: Build a composable CLI from API docs, an OpenAPI spec, existing curl examples, an SDK, a web app, an admin tool, or a local script. Use when the user wants to create a command-line tool that can run from any repo, expose composable read/write commands, return stable JSON, manage auth, and pair with a companion skill.
+description: Build a cross-repo CLI and companion skill from an API, SDK, web or admin app, or script. Design composable reads and writes, stable JSON, and auth. Not for one-off commands.
 ---
 
 # CLI Creator

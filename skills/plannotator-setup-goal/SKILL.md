@@ -1,6 +1,6 @@
 ---
 name: plannotator-setup-goal
-description: Build a plannotator goal package (goals/<slug>/) from an idea through a Plannotator-reviewed interview, fact sheet, and execution plan. Use ONLY when the user explicitly asks to set up, scaffold, or plan a goal package — never for the /goal slash command, goal loops, or ordinary objectives.
+description: Build a goals/<slug>/ package only on explicit request, with a Plannotator-reviewed interview, fact sheet, and execution plan. Not for /goal, goal loops, or ordinary objectives.
 ---
 
 # Setup Goal
