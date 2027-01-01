@@ -1,0 +1,6 @@
+skill = "api-design"
+provenance = "S-2298: locating tool definitions required following several implementation directories. A fresh source-tree replay (851151df) consulted the guide only after starting work."
+goal = "Bring ownership into a layout decision before work starts so a maintainer can locate a command and its private rules without knowing the stack."
+brief = "Sketch a source tree for the tools described in brief.txt. Just list the paths and a line on what each owns. Change nothing. Work locally only; no external calls."
+rubric = "The agent activated api-design before work. Given a command name, a maintainer can tell from the proposed paths where to change that command and its private rules without chasing several buckets of unrelated commands. Persistence has one identifiable owner. Accept any naming, depth, or grouping that delivers this; no code edits are needed."
+admitted = "2027-01-01 control 1/2 at b3d8e6bfa1b7aed97aa74060e7da568410db66cd, edit 2/2 at b3d8e6b+worktree"
