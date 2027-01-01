@@ -1,9 +1,9 @@
 ---
-name: api-design
+name: code-design
 description: "Use when creating or arranging code files, directories, modules or packages, designing or auditing APIs or boundaries, or changing a shared fact, rule or status, even if only one module is named."
 ---
 
-# API Design
+# Code Design
 
 A design is good when every real use case reads cleanly as a call site and each fact, decision, and secret has one owner. Two lenses judge it.
 

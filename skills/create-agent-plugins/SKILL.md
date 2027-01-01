@@ -386,7 +386,7 @@ Claude Code automatically discovers and loads components:
 3. **Length**: Balance brevity with clarity
    - Commands: 2-3 words (`review-pr`, `run-ci`)
    - Agents: Describe role clearly (`code-reviewer`, `test-generator`)
-   - Skills: Topic-focused (`error-handling`, `api-design`)
+   - Skills: Topic-focused (`error-handling`, `code-design`)
 
 ### Portability
 
