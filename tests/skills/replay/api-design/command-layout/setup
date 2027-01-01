@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+cat > "$1/brief.txt" <<'BRIEF'
+Dispatch includes submit, cancel, and inspect. Each tool has its own input validation, defaults, and handler. All three use the same job store. The older side of the codebase uses utils, implementations, constants, types, and schema directories. No layout is required for this work.
+BRIEF
