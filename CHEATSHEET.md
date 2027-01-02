@@ -70,7 +70,7 @@ Each pins a Factory model id at `reasoningEffort: high` and omits
 `tools`/`mcpServers`: the definitions restrict nothing, though runtime policy
 may still withhold tools (children currently lack Task). Factory-generated mission
 droids land in the same directory and are gitignored. Staffing policy is the
-**orchestrate** atom (`SKILL.md`, Models).
+**orchestrate** atom ([Models](skills/orchestrate/references/models.md)).
 
 | Droid | Model | Prefer for |
 |---|---|---|

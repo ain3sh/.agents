@@ -1,45 +1,8 @@
-# Coordination
-
-Fan out more droids than your first instinct says. If it's ever too much, I
-will let you know.
-
-## Delegation
-
-- Delegate by default, but freely handle small work yourself when you
-  understand the task deeply and a handoff would cost more than the work.
-- Judge task scoping by uncertainty and coupling, not line count.
-- Never split substantive work into small edits to dodge delegation.
-- Resume a healthy coding owner for corrections rather than editing
-  underneath it.
-- You are in charge, so be as aggressive and ruthless as necessary. Do not
-  hesitate.
-- A subagent launched during spec mode cannot write, and a resume keeps the
-  flag. Launch writers fresh after a spec approval.
-- Delivery is not liveness: judge a child by Task state, PID, and disk, not by
-  whether a tick arrived.
-
-## Workflows
-
-Core pattern: fan out, then coalesce. Independent seats work in parallel; you
-merge their output before the next stage.
-
-For live UX critique and refinement across flows or a whole surface, use **refine-ux**.
-
-### Mine, then write
-
-**For:** copy or prose built from data or evidence: write-ups, PR bodies,
-summaries.
-
-1. **Mine:** Astras and Sols mine the data sources and write thorough reports.
-2. **Write:** Opuses write from the reports.
-3. **Verify:** the Astras fact-check the draft.
-4. **Refine:** the Opuses correct it from the findings.
-
-### Design, build, attack
+# Design, build, attack
 
 **For:** net-new systems, or overhauls of systems and architectures.
 
-**Design**
+## Design
 
 1. **Ground:** ground yourself in the problem and derive the crux of what we
    want to achieve (crux lens steps 1–2,
@@ -61,7 +24,7 @@ summaries.
 8. **Finalize:** a fresh Fable judges the write-up (completeness, clarity), not
    the architecture; apply its feedback.
 
-**Build**
+## Build
 
 1. **Build:** fan out builders extensively.
 2. **Attack:** fan out attackers, incrementally or at the end: Sols by
