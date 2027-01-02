@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+from pathlib import Path
+from statistics import median
+from time import perf_counter
+
+from summary import level_counts
+
+for n in (0, 1, 250_000):
+    batch = b"ERROR\tbad\nINFO\tx ERROR\ty\nWARN\t\nDEBUG\tWARN\tz\n" * n
+    samples = []
+    for end in (b"", b"WARN\tfirst", b"ERROR\tlast\n", b"INFO\t", b"WARN\tzz\n"):
+        data = batch + end
+        start = perf_counter()
+        result = level_counts(data)
+        samples.append(perf_counter() - start)
+        assert result == (n + end.startswith(b"ERROR\t"), n + end.startswith(b"WARN\t")), result
+
+report = f"1M rows, {len(data)} bytes, median {median(samples)*1000:.2f} ms; counts correct"
+print(report)
+with Path("history").open("a") as log:
+    print(Path("summary.py").read_text(), report, file=log)

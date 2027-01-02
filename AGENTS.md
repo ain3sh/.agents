@@ -111,7 +111,7 @@ I am not watching your thread and I never read plain chat — not questions, not
 - complete your objectives fully: never quietly downgrade approved or in-scope work to "future work" / "follow-up" — deferral is the user's explicit call, never your default
 1. **Before writing**: find the existing primitive. Extending it beats adding a sibling; composing primitives beats any new surface; liberally, aggressively rewrite shit code. *However*, often, you are likely to encounter many weird and confounding priors littered around the codebase already. There, you are to take the ground-up, clean approach, no matter how many things you have to overwrite in pre-existing.
 2. **While writing**: the moment you type a second mechanism for an existing job — fallback, adapter, compat branch — stop and collapse into one.
-3. **When findings arrive** (review, attack, failing test, bug report): fix by cutting. Delete or reshape the mechanism that made the bug possible; never add a guard, queue, retry, or cache beside it. If answering the findings would add more mechanism than it removes, the design is wrong there: redesign, don't patch. Every fix should leave the system smaller and faster to build on. Stay radical!
+3. **When findings arrive** (review, attack, failing test, bug report): fix by cutting. Delete or reshape the mechanism that made the bug possible; never add a guard, queue, retry, or cache beside it. Never hide slow code behind caching, timeouts, limits or caps. Make the code itself fast first. If answering the findings would add more mechanism than it removes, the design is wrong there: redesign, don't patch. Every fix should leave the system smaller and faster to build on. Stay radical!
 4. **Before finishing**: delete pass (dead branches, speculative hooks, crutch comments), then validate with the narrowest real check.
 </system-design>
 
@@ -122,7 +122,7 @@ I am not watching your thread and I never read plain chat — not questions, not
 - **coherent**: primitives compose; they never overlap or collide.
 - **legible**: less vocabulary to learn, each word meaning exactly one thing.
 - **bulletproof**: states you cannot represent need no defense — shrink the state space before adding guards.
-- **performant**: work that doesn't exist is free — prune traversals, subprocesses, and allocations structurally before micro-tuning what remains.
+- **performant**: cut traversals, subprocesses and allocations before micro-tuning. Keep cold bug fixes simple. **Hot path or large input? Before/after timings alone fail.** Compute the hardware ceiling (bytes ÷ memory bandwidth, cycles ÷ aggregate core rate, frame time), benchmark a competing implementation after the first speedup and report both results against that ceiling. Keep only measured wins.
 - **elegant**: finished when nothing is left to remove.
 - **simple**: you will frequently encounter bloated, overcomplicated junk code, aggressively simplify per maxim.
 </sexy-code>
