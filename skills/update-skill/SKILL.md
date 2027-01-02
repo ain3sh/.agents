@@ -53,6 +53,7 @@ Invariants:
 - **Zero content dropped** on a restructure: diff old against new; every fragment has exactly one new home.
 - **Frontmatter `description` is the trigger**: byte-identical unless the trigger changed. It loads into every session, so name the triggering moments verb-first, in few words.
 - **One owner per fact**: state it once, point to it elsewhere.
+- **Keep personal skills repo-agnostic**: teach the method, never hardcode a repo's tools, skills or workflows. Discover them through its `AGENTS.md` and skill catalog.
 
 ## 5. Cut before committing
 
