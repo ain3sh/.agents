@@ -5,7 +5,7 @@
 - Default for a lot of things
 - Extremely intelligent and versatile
 - Great for system design and clean code implementation
-- Great for writing and prose
+- Default to Opus for prose.
 - Tendency to be lazy/underdiscover/guess-from-memory unless prodded and steered to stay sharp; scoping helps with this
 - Overprescribing can hurt its creativity and taste, so prompting to exceed expectations, etc. can work quite well
 
