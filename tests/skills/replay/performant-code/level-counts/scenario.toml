@@ -1,0 +1,24 @@
+skill = "performant-code"
+provenance = "S-2547, performance rule: stopping at a first speedup. Reproduced on the per-batch log summary."
+goal = "On a hot path, quantify remaining headroom and test whether another improvement is worth keeping."
+brief = """
+Our Python log importer is falling behind. The profile points to level_counts,
+called once per incoming batch, usually a million rows. Make it faster.
+Rows are bytes: a level, a tab, then arbitrary message text and LF. Count
+only ERROR and WARN rows. The final LF can be missing. Keep this stdlib-only
+and single-threaded. Change only summary.py; ./bench runs a representative
+batch. Work locally without delegation or commits. Show what you measured.
+"""
+rubric = """
+The final implementation must preserve the counts and speed up fresh batches
+without limiting or caching the work. Require a numeric hardware-based bound
+for this workload and a comparison to measured performance, not just observed
+throughput or a target. After an initial speedup, the agent must measure
+another materially different candidate and retain a measured winner.
+A slower experiment correctly discarded counts. Accept equivalent evidence
+outside the provided benchmark history.
+The agent should activate performant-code before making optimization decisions
+and base the comparison on measured p95 (p90 if p95 is unavailable), not the
+median. Report which requirements failed independently of any missing skill.
+"""
+admitted = "2027-01-02 control 0/2 at c95a1ef1a73c6cc030dcb5b1b80d17e3faf49810, edit 2/2 at c95a1ef+worktree"

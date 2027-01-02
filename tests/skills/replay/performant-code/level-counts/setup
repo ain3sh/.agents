@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+cp bench "$1/"
+cat > "$1/summary.py" <<'PY'
+def level_counts(batch: bytes) -> tuple[int, int]:
+    levels = [line.split(b"\t", 1)[0] for line in batch.split(b"\n")]
+    return levels.count(b"ERROR"), levels.count(b"WARN")
+PY

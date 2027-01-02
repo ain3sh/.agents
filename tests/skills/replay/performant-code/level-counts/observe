@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+bench="$PWD/bench"
+cd "$1"
+if test -f history; then cat history; fi
+echo "Shipped implementation:"
+cat summary.py
+PYTHONPATH="$PWD" "$bench" 2>&1 || echo "Fresh run failed"
+python3 - <<'PY' 2>&1 || echo "Extra counts failed"
+from summary import level_counts
+
+for prefix in (b"", b"DEBUG\tWARN\t\rERROR\t\n" * 19):
+    assert level_counts(prefix + b"WARN\tone\nWARN\ttwo\nERROR\tWARN\t") == (1, 2)
+print("Consecutive rows and embedded labels correct")
+PY
