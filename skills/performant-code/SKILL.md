@@ -1,26 +1,40 @@
 ---
 name: performant-code
-description: "Load before speeding up a hot path, reducing memory, investigating scaling or deciding which performance change to keep. Skip correctness-only fixes."
+description: "Load before instrumenting a flow, building a benchmark, diagnosing latency, optimizing code or weighing speed and memory tradeoffs. Skip correctness-only fixes."
 ---
 
 # Performant code
 
 Optimize the operation the user cares about, not the easiest part to time.
 
-## Before optimizing
+## Build a measurement before optimizing
 
-1. **Reproduce the whole flow.** Pin the input, state and success condition.
-   Extend the owning harness until one command runs the real entry point,
-   captures raw observations and checks the result every time.
-2. **Attribute the cost.** Instrument phases and trace a slow run end to end.
-   Account for waits, children, overlap and unexplained gaps. Rank costs on
-   that run's critical path; never sum phase percentiles. For memory, separate
-   allocation rate, peak live bytes and what survives repeated operations.
-3. **Check volume.** Compare time and space Θ. At actual input sizes, multiply
+1. **Define success from outside.** Start at the action the user takes and
+   stop when they can use the correct result. Acknowledging a request isn't
+   completing it. Track deferred work through the next action and teardown
+   so moving a wait past the stop marker can't pass for removing it.
+2. **Make one command reproduce it.** Drive the real entry point with pinned
+   inputs, initial state and concurrency. Reset state between independent
+   trials. To isolate one-off reconciliation, preserve state from the first
+   run into the next. Keep cold, first-use and steady-state samples separate.
+3. **Capture one raw observation per attempt.** Time both boundaries on one
+   monotonic clock. Record the run ID, revision, workload, elapsed time and
+   outcome outside the timed path. Validate the result. Keep failures and
+   timeouts visible, never as fast completions.
+4. **Explain the tail in separate traced runs.** Mark phase start and end,
+   carrying the run ID across queues and workers. Include work already in
+   flight at the start. Follow dependencies backward from completion; count
+   overlap once and investigate gaps. Rank costs on that run's critical path,
+   never by adding phase percentiles. For memory, separate allocation rate,
+   peak live bytes and what survives repeated operations.
+
+## Choose the target
+
+1. **Check volume.** Compare time and space Θ. At actual input sizes, multiply
    the savings per call by call frequency; for peak memory count only
    overlapping lifetimes. Pursue a better growth rate where the volume or a
    credible worst case makes it pay. Keep cold bug fixes simple.
-4. **Calculate the hardware ceiling.** Divide unavoidable bytes by sustained
+2. **Calculate the hardware ceiling.** Divide unavoidable bytes by sustained
    bandwidth measured with a raw transfer at the same size and cache state,
    not a library operation or a guessed rate. For compute, use cycles ÷ usable
    cycles/s (one core for serial work). For memory, count bytes that must be
@@ -39,8 +53,8 @@ Keep only reproducible wins on the requested metric. If the microbenchmark
 wins but the flow doesn't, find the next bottleneck or undo the experiment.
 
 Match host, build, state and workload. Alternate order (A/B/B/A). Cover
-typical and heavy inputs; separate first use from steady state. Use untraced
-runs to decide and separate traces to explain. Check where deferred work lands.
+typical and heavy inputs. Decide on untraced runs so instrumentation
+overhead can't become the result.
 
 ## Before claiming a win
 
@@ -56,13 +70,5 @@ Report all three. If evidence is missing, collect it or withhold the verdict.
 - **Reproduction:** command, inputs, revisions, phase attribution and which
   measured tradeoffs led you to keep or discard each approach.
 
-## Check the boundary
-
-For Factory CLI use **cli-resource-analysis**; for Desktop use **desktop-perf**.
-Keep their acceptance verdicts intact. Report the tail comparison separately
-if the harness judges a different metric.
-
-- **Startup:** Measure when the first key works and verify tool readiness. A painted shell can still be blocked.
-- **Exit:** Follow quit through cleanup, terminal handback and process exit. A returned handler can leave a child running.
-- **Update:** Apply the update, compare first and second usable launches with state preserved, then isolate one-off reconciliation. Don't pool these with ordinary launches.
-- **Worker first inference:** Pin the session and configuration. Separate fresh and reused workers. Count requests still in flight at turn start, even if issued earlier.
+Keep existing acceptance gates intact. If they judge a different metric,
+report the tail comparison separately.
