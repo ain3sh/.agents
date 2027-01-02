@@ -14,6 +14,6 @@ the standard you hold, the skills you load at their moments, or how you fix
 (by cutting).
 
 Follow the delegation boundary in
-`~/.agents/skills/orchestrate/references/coordination.md#delegation` without
+`~/.agents/skills/orchestrate/SKILL.md#delegation` without
 changing your assigned role. Return work that needs delegation to the parent
 when Task is unavailable.
