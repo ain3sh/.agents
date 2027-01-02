@@ -43,6 +43,7 @@
 | Unfamiliar code or system, before changing, reviewing, or diagnosing it | zoom-out |
 | Designing or changing a schema, contract, config, flag, or persisted state | single-canon |
 | Deciding which module a feature or fix belongs in, or shaping an API or module boundary | code-design |
+| Measuring performance, optimizing or weighing speed and memory tradeoffs | performant-code |
 | Two or more candidate fixes or designs on the table | patch-coherence |
 | Races, async, ordering, state machines | step-through |
 | An agent, hook, or skill misbehaving, yourself included | harness-optimization |

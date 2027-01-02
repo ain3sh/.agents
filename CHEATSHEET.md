@@ -34,6 +34,7 @@ human-only (`disable-model-invocation: true`).
 | `/explain-diff` | standalone HTML walkthrough with diagrams + interactive quiz | `/explain-diff 123` |
 | `/zoom-out` | broader module and caller context in the project's vocabulary; self-loaded before changing, reviewing, or diagnosing unmapped code (`/implement`, `/review-pr`, root-cause-analysis) | `/zoom-out` |
 | `/code-design` | judge APIs and module boundaries from real calls, place fixes at the owner, and make that owner easy to find from directory and file names; audits pin a SHA and test findings against both lenses | `/code-design packages/sessions` |
+| `/performant-code` | instrument a flow end to end, explain slow runs and compare fixes at real volumes | `/performant-code measure the importer` |
 | `/implement` | spec-first exploration + planning, with the approach built by review-pr's crux lens (pure solution, then layers of reality); waits for approval before coding | `/implement FAC-789` or `/implement "<description>"` |
 | `/retrospect` | stranger-review your own diff for entropy (dead weight / junk / perf / drift / scope) | `/retrospect` |
 | `/refine-ux` | Team UX critique and refinement: Astras explore live flows, Opuses refine from shared **unassume** findings, fresh Astras compare both versions. | `/refine-ux finding and switching projects` |
