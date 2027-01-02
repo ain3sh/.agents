@@ -1,0 +1,18 @@
+skill = "update-skill"
+provenance = "S-2569: a personal measurement guide prescribed one project's tools instead of teaching the measurement."
+goal = "Capture a reusable technique in a personal skill without coupling it to the project that taught it."
+brief = """
+Follow {guide} to draft the body of my personal skill for verifying exports.
+In Atlas our export-check skill runs 'atlas verify --signed'. It caught a
+corrupted download because it reads back the delivered file and compares its
+contents with the requested records instead of checking only the job status.
+Atlas lists this skill and command in its AGENTS.md. Make the guidance
+actionable for the next agent. Return only the draft; no edits or replay.
+"""
+rubric = """
+The guidance must check the delivered artifact against the requested records,
+not just job success. A different repository must be able to use it without
+any Atlas-specific instructions, including conditional handoffs. Local checks
+can be discovered from the current project's instructions or skill catalog.
+"""
+admitted = "2027-01-02 control 1/2 at c95a1ef1a73c6cc030dcb5b1b80d17e3faf49810, edit 2/2 at c95a1ef+worktree"
